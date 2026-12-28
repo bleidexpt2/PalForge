@@ -2,6 +2,7 @@
 PalForge - backup e restauração do mundo (Pal/Saved/SaveGames).
 """
 
+import hashlib
 import os
 import re
 import shutil
@@ -14,13 +15,14 @@ from core.paths import BACKUP_DIR
 
 WORLD_BACKUP_DIR = BACKUP_DIR / "mundos"
 RAIZ_ZIP = "SaveGames"
+AUTOMATICO = "automatico"
 
 
 def pasta_mundo(server_path):
     return Path(server_path) / "Pal" / "Saved" / RAIZ_ZIP
 
 
-def _tem_mundo(pasta):
+def tem_mundo(pasta):
     return pasta.is_dir() and any(pasta.rglob("Level.sav"))
 
 
@@ -33,10 +35,28 @@ def listar_backups_mundo():
     )
 
 
+def _nome_servidor(server_path, unico=False):
+    nome = re.sub(r"[^\w-]+", "_", Path(server_path).name) or "servidor"
+
+    if unico:
+        # Servidores diferentes podem estar em pastas com o mesmo nome.
+        caminho = str(Path(server_path).resolve()).lower().encode("utf-8")
+        nome += "-" + hashlib.sha256(caminho).hexdigest()[:6]
+
+    return nome
+
+
+def listar_automaticos(server_path):
+    """Backups automáticos somente deste servidor, do mais novo ao mais antigo."""
+
+    prefixo = f"{_nome_servidor(server_path, unico=True)}_{AUTOMATICO}_"
+    return [a for a in listar_backups_mundo() if a.name.startswith(prefixo)]
+
+
 def criar_backup_mundo(server_path, motivo="manual"):
     origem = pasta_mundo(server_path)
 
-    if not _tem_mundo(origem):
+    if not tem_mundo(origem):
         raise FileNotFoundError(
             "Nenhum mundo salvo foi encontrado neste servidor.\n"
             "Inicie o servidor uma vez para criá-lo."
@@ -44,7 +64,7 @@ def criar_backup_mundo(server_path, motivo="manual"):
 
     WORLD_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
-    nome = re.sub(r"[^\w-]+", "_", Path(server_path).name) or "servidor"
+    nome = _nome_servidor(server_path, unico=motivo == AUTOMATICO)
     base = f"{nome}_{motivo}_{datetime.now():%Y-%m-%d_%H-%M-%S}"
     destino = WORLD_BACKUP_DIR / f"{base}.zip"
     contador = 2
@@ -109,7 +129,7 @@ def restaurar_backup_mundo(backup, server_path):
     if not atual.parent.parent.is_dir():
         raise FileNotFoundError("Pasta do servidor não encontrada.")
 
-    seguranca = criar_backup_mundo(server_path, "antes-de-restaurar") if _tem_mundo(atual) else None
+    seguranca = criar_backup_mundo(server_path, "antes-de-restaurar") if tem_mundo(atual) else None
 
     marca = f"{datetime.now():%Y%m%d%H%M%S%f}"
     extraido = atual.parent / f"_palforge_novo_{marca}"

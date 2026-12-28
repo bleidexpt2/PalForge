@@ -59,6 +59,23 @@ class PalworldRestApi:
         dados = self._chamar("GET", "metrics", timeout=timeout)
         return dados if isinstance(dados, dict) else {}
 
+    def jogadores(self):
+        dados = self._chamar("GET", "players")
+        lista = dados.get("players") if isinstance(dados, dict) else None
+        return [item for item in lista or [] if isinstance(item, dict)]
+
+    def anunciar(self, mensagem):
+        self._chamar("POST", "announce", {"message": mensagem})
+
+    def expulsar(self, userid, mensagem):
+        self._chamar("POST", "kick", {"userid": userid, "message": mensagem})
+
+    def banir(self, userid, mensagem):
+        self._chamar("POST", "ban", {"userid": userid, "message": mensagem})
+
+    def desbanir(self, userid):
+        self._chamar("POST", "unban", {"userid": userid})
+
     def salvar_mundo(self):
         self._chamar("POST", "save", timeout=60)
 

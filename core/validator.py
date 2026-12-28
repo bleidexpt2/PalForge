@@ -1,115 +1,69 @@
 """
-PalForge - Palworld Server Manager
-Arquivo: validator.py
-Versão: 0.1.0
-
-Valida configurações antes de salvar, para evitar erros comuns.
+PalForge - validação das configurações antes de salvar.
 """
 
-from core.config_schema import get_schema
+import re
+
+from core.config_schema import get_field
 
 
-class ValidationResult:
-    def __init__(self):
-        self.errors = []
-        self.warnings = []
-
-    @property
-    def ok(self):
-        return not self.errors
-
-    def add_error(self, message):
-        self.errors.append(message)
-
-    def add_warning(self, message):
-        self.warnings.append(message)
-
-    def summary(self):
-        if self.errors:
-            return f"{len(self.errors)} erro(s), {len(self.warnings)} aviso(s)"
-        if self.warnings:
-            return f"{len(self.warnings)} aviso(s)"
-        return "Tudo OK"
+PORTAS = ("PublicPort", "RCONPort", "RESTAPIPort")
 
 
-def _to_number(value):
-    if value is None:
-        return None
-    value = str(value).strip().strip('"')
-    if value == "":
-        return None
-    try:
-        if "." in value:
-            return float(value)
-        return int(value)
-    except ValueError:
-        return None
+def validar_alteracoes(alteracoes, config):
+    """
+    Confere os valores digitados pelo usuário.
 
+    alteracoes: {chave: texto digitado}; config: valores atuais do INI.
+    Retorna (valores normalizados, {chave: mensagem de erro}).
+    """
 
-def _clean(value):
-    if value is None:
-        return ""
-    return str(value).strip().strip('"')
+    valores = {}
+    erros = {}
 
+    for chave, texto in alteracoes.items():
+        campo = get_field(chave) or {}
+        tipo = campo.get("type", "text")
+        nome = campo.get("label", chave)
+        valor = str(texto).strip()
 
-def validate_config(config: dict) -> ValidationResult:
-    result = ValidationResult()
-    schema = get_schema()
-
-    for key, meta in schema.items():
-        if key not in config:
-            continue
-
-        value = config.get(key)
-        field_type = meta.get("type")
-        label = meta.get("label", key)
-
-        if field_type in ("int", "float"):
-            number = _to_number(value)
-            if number is None:
-                result.add_error(f"{label}: valor numérico inválido.")
+        if tipo == "float":
+            valor = valor.replace(",", ".")
+            if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", valor):
+                erros[chave] = f"{nome}: digite um número, como 1.5"
                 continue
 
-            if "min" in meta and number < meta["min"]:
-                result.add_error(f"{label}: valor abaixo do mínimo ({meta['min']}).")
+        elif tipo == "int":
+            if not re.fullmatch(r"[0-9]+", valor):
+                erros[chave] = f"{nome}: digite um número inteiro"
+                continue
+            if chave in PORTAS and not 1 <= int(valor) <= 65535:
+                erros[chave] = f"{nome}: use um número entre 1 e 65535"
+                continue
+            if chave == "ServerPlayerMaxNum" and int(valor) < 1:
+                erros[chave] = f"{nome}: precisa ser pelo menos 1"
+                continue
 
-            if "max" in meta and number > meta["max"]:
-                result.add_error(f"{label}: valor acima do máximo ({meta['max']}).")
+        elif tipo == "select":
+            opcoes = {opcao.lower(): opcao for opcao in campo["options"]}
+            if valor.lower() not in opcoes:
+                erros[chave] = f"{nome}: use uma destas opções: {', '.join(campo['options'])}"
+                continue
+            valor = opcoes[valor.lower()]
 
-            if "recommended_max" in meta and number > meta["recommended_max"]:
-                result.add_warning(
-                    f"{label}: valor alto. Recomendado até {meta['recommended_max']} para evitar desequilíbrio."
-                )
+        elif campo.get("quote") and (
+            any(ch in valor for ch in '"\r\n') or valor.endswith("\\")
+        ):
+            erros[chave] = f'{nome}: não use aspas (") nem termine com barra invertida (\\)'
+            continue
 
-        if field_type == "combo":
-            clean = _clean(value)
-            options = meta.get("options", [])
-            if options and clean not in options:
-                result.add_warning(f"{label}: valor '{clean}' não está entre as opções conhecidas.")
+        valores[chave] = valor
 
-    public_port = _to_number(config.get("PublicPort"))
-    rcon_port = _to_number(config.get("RCONPort"))
-    rest_port = _to_number(config.get("RESTAPIPort"))
+    final = {**config, **valores}
 
-    if public_port and rcon_port and public_port == rcon_port:
-        result.add_error("Porta Pública e Porta RCON não podem ser iguais.")
+    if final.get("RCONPort") and final.get("RCONPort") == final.get("RESTAPIPort"):
+        for chave in ("RCONPort", "RESTAPIPort"):
+            if chave in valores:
+                erros[chave] = "A porta RCON e a porta REST API precisam ser diferentes"
 
-    if public_port and rest_port and public_port == rest_port:
-        result.add_error("Porta Pública e Porta REST API não podem ser iguais.")
-
-    if rcon_port and rest_port and rcon_port == rest_port:
-        result.add_warning("Porta RCON e Porta REST API estão iguais.")
-
-    server_name = _clean(config.get("ServerName"))
-    if not server_name:
-        result.add_warning("Nome do Servidor está vazio.")
-
-    admin_password = _clean(config.get("AdminPassword"))
-    if not admin_password:
-        result.add_warning("Senha de Admin está vazia. Recomenda-se definir uma senha forte.")
-
-    max_players = _to_number(config.get("ServerPlayerMaxNum"))
-    if max_players and max_players > 32:
-        result.add_warning("Máximo de jogadores acima de 32 pode exigir boa máquina e boa conexão.")
-
-    return result
+    return valores, erros

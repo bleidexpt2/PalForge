@@ -30,13 +30,13 @@ class SettingsPage(ctk.CTkFrame):
         self.app = app
         self.preferences = carregar_preferencias()
 
-        self.theme_var = ctk.StringVar(value=self.preferences.get("theme", "Dark"))
-        self.language_var = ctk.StringVar(value=self.preferences.get("language", "pt-BR"))
-        self.auto_backup_var = ctk.BooleanVar(value=self.preferences.get("auto_backup_before_save", True))
-        self.open_last_var = ctk.BooleanVar(value=self.preferences.get("open_last_server", True))
-        self.dashboard_refresh_var = ctk.BooleanVar(value=self.preferences.get("dashboard_auto_refresh", False))
-        self.check_updates_var = ctk.BooleanVar(value=self.preferences.get("check_updates", False))
-        self.backup_limit_var = ctk.StringVar(value=str(self.preferences.get("backup_limit", 30)))
+        p = self.preferences
+        self.auto_backup_var = ctk.BooleanVar(value=p["auto_backup_before_save"])
+        self.open_last_var = ctk.BooleanVar(value=p["open_last_server"])
+        self.backup_limit_var = ctk.StringVar(value=str(p["backup_limit"]))
+        self.world_enabled_var = ctk.BooleanVar(value=p["world_backup_enabled"])
+        self.world_hours_var = ctk.StringVar(value=str(p["world_backup_hours"]))
+        self.world_limit_var = ctk.StringVar(value=str(p["world_backup_limit"]))
 
         self.pack(fill="both", expand=True)
         self.build()
@@ -51,7 +51,6 @@ class SettingsPage(ctk.CTkFrame):
         )
         self.scroll.pack(fill="both", expand=True, padx=28, pady=(0, 18))
 
-        self.section_appearance()
         self.section_server()
         self.section_backups()
         self.section_startup()
@@ -101,34 +100,6 @@ class SettingsPage(ctk.CTkFrame):
 
         return section
 
-    def section_appearance(self):
-        section = self.make_section("🎨 Aparência", "Tema e idioma da interface.")
-
-        row = ctk.CTkFrame(section, fg_color="transparent")
-        row.pack(fill="x", padx=22, pady=(4, 18))
-
-        theme_label = ctk.CTkLabel(row, text="Tema", text_color=c("text"), width=120, anchor="w")
-        theme_label.pack(side="left")
-
-        theme_combo = ctk.CTkComboBox(
-            row,
-            values=["Dark", "Light"],
-            variable=self.theme_var,
-            width=160,
-        )
-        theme_combo.pack(side="left", padx=(0, 24))
-
-        language_label = ctk.CTkLabel(row, text="Idioma", text_color=c("text"), width=120, anchor="w")
-        language_label.pack(side="left")
-
-        language_combo = ctk.CTkComboBox(
-            row,
-            values=["pt-BR", "en-US", "es-ES"],
-            variable=self.language_var,
-            width=160,
-        )
-        language_combo.pack(side="left")
-
     def section_server(self):
         section = self.make_section("📁 Servidor", "Servidor padrão salvo no PalForge.")
 
@@ -175,53 +146,33 @@ class SettingsPage(ctk.CTkFrame):
             command=self.limpar_caminho_servidor,
         ).pack(side="left", padx=8)
 
-    def section_backups(self):
-        section = self.make_section("💾 Backups", "Preferências para backups automáticos.")
+    def opcao(self, section, texto, variavel):
+        ctk.CTkSwitch(section, text=texto, variable=variavel).pack(anchor="w", padx=22, pady=(4, 10))
 
-        auto = ctk.CTkSwitch(
-            section,
-            text="Criar backup automaticamente antes de salvar configurações",
-            variable=self.auto_backup_var,
-            progress_color=c("button"),
-            text_color=c("text"),
-        )
-        auto.pack(anchor="w", padx=22, pady=(8, 12))
-
+    def numero(self, section, texto, variavel):
         row = ctk.CTkFrame(section, fg_color="transparent")
-        row.pack(anchor="w", padx=22, pady=(0, 18))
+        row.pack(anchor="w", padx=22, pady=(0, 12))
+        ctk.CTkEntry(row, textvariable=variavel, width=70).pack(side="left", padx=(0, 12))
+        ctk.CTkLabel(row, text=texto, text_color=c("text")).pack(side="left")
 
-        label = ctk.CTkLabel(row, text="Quantidade máxima de backups", text_color=c("text"))
-        label.pack(side="left", padx=(0, 12))
+    def section_backups(self):
+        section = self.make_section(
+            "🌍 Backup automático do mundo",
+            "Funciona com o servidor ligado e o PalForge aberto. Os backups manuais nunca são apagados.",
+        )
+        self.opcao(section, "Fazer backup do mundo automaticamente", self.world_enabled_var)
+        self.numero(section, "horas entre um backup e outro", self.world_hours_var)
+        self.numero(section, "backups automáticos guardados por servidor", self.world_limit_var)
 
-        entry = ctk.CTkEntry(row, textvariable=self.backup_limit_var, width=80)
-        entry.pack(side="left")
+        section = self.make_section(
+            "💾 Backup das configurações", "Cópias do PalWorldSettings.ini.",
+        )
+        self.opcao(section, "Criar um backup antes de salvar alterações", self.auto_backup_var)
+        self.numero(section, "backups guardados (os mais antigos são apagados)", self.backup_limit_var)
 
     def section_startup(self):
         section = self.make_section("🚀 Inicialização", "Comportamento ao abrir o PalForge.")
-
-        ctk.CTkSwitch(
-            section,
-            text="Abrir último servidor automaticamente",
-            variable=self.open_last_var,
-            progress_color=c("button"),
-            text_color=c("text"),
-        ).pack(anchor="w", padx=22, pady=(8, 10))
-
-        ctk.CTkSwitch(
-            section,
-            text="Atualizar Dashboard automaticamente",
-            variable=self.dashboard_refresh_var,
-            progress_color=c("button"),
-            text_color=c("text"),
-        ).pack(anchor="w", padx=22, pady=10)
-
-        ctk.CTkSwitch(
-            section,
-            text="Verificar atualizações ao iniciar",
-            variable=self.check_updates_var,
-            progress_color=c("button"),
-            text_color=c("text"),
-        ).pack(anchor="w", padx=22, pady=(10, 18))
+        self.opcao(section, "Abrir o último servidor automaticamente", self.open_last_var)
 
     def section_about(self):
         section = self.make_section("ℹ Sobre", "Informações do projeto.")
@@ -265,50 +216,45 @@ class SettingsPage(ctk.CTkFrame):
         ).pack(side="right", padx=18, pady=14)
 
     def salvar(self):
-        try:
-            backup_limit = int(self.backup_limit_var.get().strip())
-            if backup_limit < 1:
-                raise ValueError
-        except Exception:
-            messagebox.showwarning("Valor inválido", "A quantidade máxima de backups precisa ser um número maior que zero.")
-            return
+        numeros = {}
 
-        dados = {
-            "theme": self.theme_var.get(),
-            "language": self.language_var.get(),
+        for chave, variavel, nome in (
+            ("world_backup_hours", self.world_hours_var, "Horas entre backups do mundo"),
+            ("world_backup_limit", self.world_limit_var, "Backups automáticos do mundo"),
+            ("backup_limit", self.backup_limit_var, "Backups das configurações"),
+        ):
+            texto = variavel.get().strip()
+
+            if not (texto.isascii() and texto.isdigit() and 1 <= int(texto) <= 999):
+                messagebox.showwarning("Valor inválido", f"{nome}: use um número de 1 a 999.")
+                return
+
+            numeros[chave] = int(texto)
+
+        salvar_preferencias({
             "auto_backup_before_save": self.auto_backup_var.get(),
-            "backup_limit": backup_limit,
             "open_last_server": self.open_last_var.get(),
-            "dashboard_auto_refresh": self.dashboard_refresh_var.get(),
-            "check_updates": self.check_updates_var.get(),
-        }
-
-        salvar_preferencias(dados)
-        ctk.set_appearance_mode(dados["theme"])
+            "world_backup_enabled": self.world_enabled_var.get(),
+            **numeros,
+        })
 
         self.set_status("Preferências salvas")
         messagebox.showinfo("Configurações", "Preferências salvas com sucesso.")
 
     def restaurar_padroes(self):
-        confirmar = messagebox.askyesno(
-            "Restaurar padrões",
-            "Deseja restaurar as preferências padrão do PalForge?"
-        )
-
-        if not confirmar:
+        if not messagebox.askyesno(
+            "Restaurar padrões", "Deseja restaurar as preferências padrão do PalForge?"
+        ):
             return
 
         dados = resetar_preferencias()
 
-        self.theme_var.set(dados["theme"])
-        self.language_var.set(dados["language"])
         self.auto_backup_var.set(dados["auto_backup_before_save"])
         self.open_last_var.set(dados["open_last_server"])
-        self.dashboard_refresh_var.set(dados["dashboard_auto_refresh"])
-        self.check_updates_var.set(dados["check_updates"])
         self.backup_limit_var.set(str(dados["backup_limit"]))
-
-        ctk.set_appearance_mode(dados["theme"])
+        self.world_enabled_var.set(dados["world_backup_enabled"])
+        self.world_hours_var.set(str(dados["world_backup_hours"]))
+        self.world_limit_var.set(str(dados["world_backup_limit"]))
         self.set_status("Preferências restauradas")
 
     def abrir_pasta_servidor(self):

@@ -89,6 +89,8 @@ CONFIG_SCHEMA = [
     {"key": "SupplyDropSpan", "label": "Intervalo de supply drop", "category": "Mundo", "type": "int", "default": 180, "description": "Intervalo de queda de suprimentos."},
     {"key": "EnablePredatorBossPal", "label": "Ativar Predator Boss Pal", "category": "Mundo", "type": "bool", "default": True, "description": "Ativa Pals chefes predadores, quando disponível."},
 
+    {"key": "bEnableInvaderEnemy", "label": "Ativar invasões", "category": "Mundo", "type": "bool", "default": True, "description": "Permite que inimigos ataquem as bases."},
+
     # Jogador
     {"key": "PlayerDamageRateAttack", "label": "Dano causado pelo jogador", "category": "Jogador", "type": "float", "default": 1.0, "description": "Multiplicador de dano causado por jogadores."},
     {"key": "PlayerDamageRateDefense", "label": "Dano recebido pelo jogador", "category": "Jogador", "type": "float", "default": 1.0, "description": "Multiplicador de dano recebido por jogadores."},

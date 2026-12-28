@@ -15,27 +15,20 @@ Tela Servidor refatorada:
 - Mundo e Pals permanecem dentro de Servidor, sem poluir o menu lateral.
 """
 
-import shutil
-from datetime import datetime
 from tkinter import messagebox
 
 import customtkinter as ctk
 
-from core.paths import BACKUP_DIR
+from core.backup_manager import criar_backup_ini
+from core.config_schema import get_field
 from core.parser_ini import PalworldConfigParser
+from core.preferences_manager import carregar_preferencias
+from core.process_manager import processo_rodando
 from core.theme import FONT, c
+from core.validator import validar_alteracoes
 
 
 class ServerConfigPage(ctk.CTkFrame):
-    TEXT_KEYS = {
-        "ServerName",
-        "ServerDescription",
-        "ServerPassword",
-        "AdminPassword",
-        "PublicIP",
-        "Region",
-    }
-
     TAB_ORDER = ("Geral", "Acesso", "Mundo", "Pals", "Rede")
 
     def __init__(self, parent, app):
@@ -46,6 +39,7 @@ class ServerConfigPage(ctk.CTkFrame):
 
         self.fields = {}
         self.boolean_fields = {}
+        self.iniciais = {}
 
         self.loaded_tabs = set()
         self.tab_frames = {}
@@ -63,6 +57,7 @@ class ServerConfigPage(ctk.CTkFrame):
 
         self.fields = {}
         self.boolean_fields = {}
+        self.iniciais = {}
         self.loaded_tabs = set()
         self.tab_frames = {}
 
@@ -470,14 +465,16 @@ class ServerConfigPage(ctk.CTkFrame):
             show="*" if password else "",
         )
         entry.grid(row=row, column=column + 1, sticky="ew", padx=(0, 22), pady=8)
-        entry.insert(0, self.get_clean_value(key))
+        self.iniciais[key] = str(self.get_clean_value(key))
+        entry.insert(0, self.iniciais[key])
 
         self.fields[key] = entry
 
     def add_switch(self, parent, key, label, row, column):
         var = ctk.BooleanVar(
-            value=self.parser.get(key, "False") == "True"
+            value=str(self.get_clean_value(key)).lower() == "true"
         )
+        self.iniciais[key] = var.get()
 
         ctk.CTkSwitch(
             parent,
@@ -498,7 +495,8 @@ class ServerConfigPage(ctk.CTkFrame):
         self.boolean_fields[key] = var
 
     def get_clean_value(self, key):
-        value = self.parser.get(key, "")
+        # Opção ausente no INI: mostra o padrão do jogo.
+        value = self.parser.get(key, (get_field(key) or {}).get("default", ""))
 
         if isinstance(value, str) and value.startswith('"') and value.endswith('"'):
             return value[1:-1]
@@ -514,44 +512,76 @@ class ServerConfigPage(ctk.CTkFrame):
         self.set_status("Configurações recarregadas do INI")
 
     def save_changes(self):
-        if not self.app.ini_path:
+        ini = self.app.ini_path
+
+        if not ini:
             messagebox.showwarning("Aviso", "Nenhum arquivo INI carregado.")
             return
 
+        # Só o que o usuário mudou é validado e gravado.
+        textos = {
+            key: entry.get().strip()
+            for key, entry in self.fields.items()
+            if entry.get().strip() != self.iniciais[key]
+        }
+        chaves = {
+            key: var.get()
+            for key, var in self.boolean_fields.items()
+            if var.get() != self.iniciais[key]
+        }
+
+        for entry in self.fields.values():
+            entry.configure(border_color=c("border"))
+
+        if not textos and not chaves:
+            messagebox.showinfo("Configurações", "Nenhuma alteração para salvar.")
+            return
+
         try:
-            self.apply_fields_to_parser()
-            backup_path = self.create_backup()
-            self.parser.save(self.app.ini_path)
-            self.set_status("Configurações salvas com sucesso")
+            self.parser.load(ini)
+            valores, erros = validar_alteracoes(textos, self.parser.config)
 
-            messagebox.showinfo(
-                "Configurações salvas",
-                f"Alterações aplicadas com sucesso!\n\nBackup criado:\n{backup_path}",
-            )
-        except Exception as erro:
+            if erros:
+                for key in erros:
+                    self.fields[key].configure(border_color=c("red"))
+                messagebox.showwarning(
+                    "Confira os campos em vermelho",
+                    "\n".join(f"• {erro}" for erro in dict.fromkeys(erros.values()))
+                    + "\n\nNada foi salvo.",
+                )
+                return
+
+            for key, valor in valores.items():
+                if (get_field(key) or {}).get("quote"):
+                    self.parser.set_text(key, valor)
+                else:
+                    self.parser.set(key, valor)
+
+            for key, ligado in chaves.items():
+                self.parser.set(key, "True" if ligado else "False")
+
+            backup = None
+            if carregar_preferencias()["auto_backup_before_save"]:
+                backup = criar_backup_ini(ini)
+
+            self.parser.save(ini)
+        except (OSError, ValueError) as erro:
             messagebox.showerror("Erro ao salvar", str(erro))
+            return
 
-    def apply_fields_to_parser(self):
-        for key, entry in self.fields.items():
-            value = entry.get().strip()
+        for key, valor in valores.items():
+            self.fields[key].delete(0, "end")
+            self.fields[key].insert(0, valor)
+            self.iniciais[key] = valor
+        self.iniciais.update(chaves)
 
-            if key in self.TEXT_KEYS:
-                self.parser.set_text(key, value)
-            else:
-                self.parser.set(key, value)
-
-        for key, var in self.boolean_fields.items():
-            self.parser.set(key, "True" if var.get() else "False")
-
-    def create_backup(self):
-        backup_dir = BACKUP_DIR
-        backup_dir.mkdir(parents=True, exist_ok=True)
-
-        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        backup_path = backup_dir / f"PalWorldSettings_backup_{timestamp}.ini"
-
-        shutil.copy2(self.app.ini_path, backup_path)
-        return backup_path
+        self.set_status("Configurações salvas com sucesso")
+        mensagem = "Alterações aplicadas com sucesso!"
+        if processo_rodando():
+            mensagem += "\n\nReinicie o servidor para que elas passem a valer."
+        if backup:
+            mensagem += f"\n\nBackup criado:\n{backup}"
+        messagebox.showinfo("Configurações salvas", mensagem)
 
     def set_status(self, message):
         self.app.set_status(message)

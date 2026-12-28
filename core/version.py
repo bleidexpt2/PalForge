@@ -1,7 +1,7 @@
 APP_NAME = "PalForge"
 APP_SUBTITLE = "Palworld Server Manager"
 
-VERSION = "1.2.1 Beta"
+VERSION = "1.3.0 Beta"
 
 AUTHOR = "Bleidex Games"
 

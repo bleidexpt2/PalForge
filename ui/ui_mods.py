@@ -7,21 +7,21 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
+from core.mods_manager import (
+    alternar_mod,
+    importar_mod,
+    listar_mods,
+    migrar_desativados_antigos,
+    pasta_importacao,
+    remover_mod,
+)
+from core.process_manager import processo_rodando
 from core.theme import FONT, c
-
-
-IGNORAR_PAKS = {
-    "Pal-WindowsServer.pak",
-    "Pal-Windows.pak",
-    "pakchunk0-Windows.pak",
-    "pakchunk1-Windows.pak",
-    "pakchunk2-Windows.pak",
-    "pakchunk3-Windows.pak",
-}
+from ui.tabela import criar_tabela
 
 
 class ModsPage(ctk.CTkFrame):
@@ -30,8 +30,7 @@ class ModsPage(ctk.CTkFrame):
     def __init__(self, parent, app):
         super().__init__(parent, fg_color=c("bg"), corner_radius=0)
         self.app = app
-        self._item_paths: dict[str, Path] = {}
-        self._loaded_once = False
+        self._mods = {}
         self.criar_interface()
 
     def criar_interface(self):
@@ -87,33 +86,19 @@ class ModsPage(ctk.CTkFrame):
         table_card = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=14)
         table_card.pack(fill="both", expand=True, padx=28, pady=(0, 18))
 
-        self._configurar_estilo_treeview()
-
         table_host = ctk.CTkFrame(table_card, fg_color="transparent")
         table_host.pack(fill="both", expand=True, padx=12, pady=12)
         table_host.grid_rowconfigure(0, weight=1)
         table_host.grid_columnconfigure(0, weight=1)
 
-        self.tree = ttk.Treeview(
-            table_host,
-            columns=("nome", "status", "tamanho", "pasta"),
-            show="headings",
-            selectmode="browse",
-            style="PalForge.Treeview",
-        )
-        self.tree.heading("nome", text="Mod")
-        self.tree.heading("status", text="Status")
-        self.tree.heading("tamanho", text="Tamanho")
-        self.tree.heading("pasta", text="Local")
-        self.tree.column("nome", width=360, minwidth=180, anchor="w")
-        self.tree.column("status", width=100, minwidth=90, anchor="center", stretch=False)
-        self.tree.column("tamanho", width=100, minwidth=90, anchor="e", stretch=False)
-        self.tree.column("pasta", width=520, minwidth=220, anchor="w")
-        self.tree.grid(row=0, column=0, sticky="nsew")
-
-        scrollbar = ctk.CTkScrollbar(table_host, orientation="vertical", command=self.tree.yview)
-        scrollbar.grid(row=0, column=1, sticky="ns")
-        self.tree.configure(yscrollcommand=scrollbar.set)
+        self.tree = criar_tabela(table_host, (
+            ("nome", "Mod", 360, "w", True),
+            ("status", "Status", 100, "w", False),
+            ("tamanho", "Tamanho", 110, "w", False),
+            ("pasta", "Local", 420, "w", True),
+        ))
+        self.tree.tag_configure("active", foreground=c("green"))
+        self.tree.tag_configure("inactive", foreground=c("red"))
 
         self.tree.bind("<Double-1>", lambda _event: self.alternar_selecionado())
         self.tree.bind("<Delete>", lambda _event: self.remover_selecionado())
@@ -126,187 +111,129 @@ class ModsPage(ctk.CTkFrame):
             command=self.remover_selecionado,
         ).pack(side="right")
 
-    def _configurar_estilo_treeview(self):
-        style = ttk.Style(self)
-        try:
-            style.theme_use("clam")
-        except Exception:
-            pass
-        style.configure(
-            "PalForge.Treeview",
-            background=c("card"),
-            fieldbackground=c("card"),
-            foreground=c("text"),
-            rowheight=34,
-            borderwidth=0,
-            bordercolor=c("card"),
-            lightcolor=c("card"),
-            darkcolor=c("card"),
-            font=(FONT, 11),
-        )
-        style.configure(
-            "PalForge.Treeview.Heading",
-            background=c("button_dark"),
-            foreground=c("text"),
-            relief="flat",
-            font=(FONT, 11, "bold"),
-        )
-        style.map(
-            "PalForge.Treeview",
-            background=[("selected", c("sidebar_active"))],
-            foreground=[("selected", c("text"))],
-        )
-        self.option_add("*Treeview.style", "PalForge.Treeview")
-        self.option_add("*Treeview.Heading.style", "PalForge.Treeview.Heading")
-
     def on_show(self):
-        # Atualiza ao entrar, mas sem recriar nenhum widget.
         self.carregar_mods()
-        self._loaded_once = True
-
-    def on_hide(self):
-        pass
-
-    def obter_pasta_mods(self) -> Path | None:
-        mods_path = None
-        if hasattr(self.app, "server_manager"):
-            try:
-                mods_path = self.app.server_manager.get_mods_path()
-            except Exception:
-                mods_path = None
-        if not mods_path and getattr(self.app, "mods_path", None):
-            mods_path = self.app.mods_path
-        return Path(mods_path) if mods_path else None
-
-    def obter_pasta_disabled(self) -> Path | None:
-        mods_path = self.obter_pasta_mods()
-        if not mods_path:
-            return None
-        disabled = mods_path.parent / "DisabledMods"
-        disabled.mkdir(parents=True, exist_ok=True)
-        return disabled
-
-    def listar_mods_ativos(self):
-        folder = self.obter_pasta_mods()
-        if not folder or not folder.exists():
-            return []
-        return sorted((p for p in folder.glob("*.pak") if p.name not in IGNORAR_PAKS), key=lambda p: p.name.lower())
-
-    def listar_mods_inativos(self):
-        folder = self.obter_pasta_disabled()
-        if not folder or not folder.exists():
-            return []
-        return sorted((p for p in folder.glob("*.pak") if p.name not in IGNORAR_PAKS), key=lambda p: p.name.lower())
 
     def carregar_mods(self):
-        selected_path = self._selected_path()
-        for item in self.tree.get_children():
-            self.tree.delete(item)
-        self._item_paths.clear()
+        servidor = self.app.server_path
+        anterior = self._selecionado()
+        self.tree.delete(*self.tree.get_children())
+        self._mods.clear()
 
-        mods_path = self.obter_pasta_mods()
-        if not mods_path:
+        if not servidor:
             self.info_label.configure(text="Nenhum servidor carregado.")
             return
 
-        mods_path.mkdir(parents=True, exist_ok=True)
-        ativos = self.listar_mods_ativos()
-        inativos = self.listar_mods_inativos()
-        self.info_label.configure(
-            text=f"Pasta: {mods_path}  •  {len(ativos)} ativo(s)  •  {len(inativos)} inativo(s)"
-        )
+        try:
+            movidos = migrar_desativados_antigos(servidor)
+            if movidos:
+                self.app.registrar_atividade(
+                    f"{movidos} arquivo(s) de mods desativados foram movidos para fora de Paks."
+                )
+        except OSError:
+            pass  # Em uso pelo servidor: tenta de novo na próxima vez.
 
-        to_reselect = None
-        for path, active in [(p, True) for p in ativos] + [(p, False) for p in inativos]:
-            size_mb = path.stat().st_size / (1024 * 1024)
+        mods = listar_mods(servidor)
+        ativos = sum(mod.ativo for mod in mods)
+        self.info_label.configure(text=f"{ativos} ativo(s)  •  {len(mods) - ativos} inativo(s)")
+
+        for mod in mods:
+            tamanho = sum(arquivo.stat().st_size for arquivo in mod.arquivos()) / (1024 * 1024)
             item = self.tree.insert(
                 "", "end",
-                values=(path.name, "Ativo" if active else "Inativo", f"{size_mb:.2f} MB", str(path.parent)),
-                tags=("active" if active else "inactive",),
+                values=(
+                    mod.nome, "Ativo" if mod.ativo else "Inativo",
+                    f"{tamanho:.2f} MB", str(mod.caminho.parent),
+                ),
+                tags=("active" if mod.ativo else "inactive",),
             )
-            self._item_paths[item] = path
-            if selected_path and path == selected_path:
-                to_reselect = item
+            self._mods[item] = mod
 
-        self.tree.tag_configure("active", foreground=c("green"))
-        self.tree.tag_configure("inactive", foreground=c("red"))
-        if to_reselect:
-            self.tree.selection_set(to_reselect)
-            self.tree.see(to_reselect)
+            if anterior and (mod.origem, mod.relativo) == (anterior.origem, anterior.relativo):
+                self.tree.selection_set(item)
+                self.tree.see(item)
 
-    def _selected_path(self) -> Path | None:
-        selection = self.tree.selection() if hasattr(self, "tree") else ()
-        return self._item_paths.get(selection[0]) if selection else None
+    def _selecionado(self):
+        selecao = self.tree.selection()
+        return self._mods.get(selecao[0]) if selecao else None
+
+    def _pode_alterar(self):
+        if not self.app.server_path:
+            messagebox.showwarning("Nenhum servidor", "Carregue um servidor primeiro.")
+            return False
+
+        if processo_rodando():
+            messagebox.showwarning("Servidor ligado", "Pare o servidor antes de mexer nos mods.")
+            return False
+
+        return True
 
     def importar_mod(self):
-        mods_path = self.obter_pasta_mods()
-        if not mods_path:
-            messagebox.showwarning("Nenhum servidor", "Carregue um servidor antes de importar mods.")
+        if not self._pode_alterar():
             return
+
         arquivo = filedialog.askopenfilename(
-            title="Selecione o arquivo .pak do mod",
-            filetypes=[("Palworld Mod", "*.pak"), ("Todos os arquivos", "*.*")],
+            title="Selecione o arquivo .pak do mod", filetypes=[("Palworld Mod", "*.pak")],
         )
+
         if not arquivo:
             return
-        origem = Path(arquivo)
-        destino = mods_path / origem.name
-        if origem.name in IGNORAR_PAKS:
-            messagebox.showwarning("Arquivo ignorado", "Esse parece ser um arquivo base do jogo, não um mod.")
+
+        servidor = self.app.server_path
+        nome = Path(arquivo).name
+        existe = any(mod.nome.lower() == nome.lower() for mod in listar_mods(servidor) if mod.ativo)
+
+        if existe and not messagebox.askyesno("Mod já existe", f"O mod {nome} já existe. Deseja substituir?"):
             return
-        if destino.exists() and not messagebox.askyesno("Mod já existe", f"O mod {origem.name} já existe. Deseja substituir?"):
-            return
+
         try:
-            mods_path.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(origem, destino)
-            self.carregar_mods()
-            messagebox.showinfo("Mod importado", f"Mod importado com sucesso:\n{destino.name}")
-        except Exception as erro:
-            messagebox.showerror("Erro", str(erro))
+            importar_mod(arquivo, servidor)
+        except (OSError, ValueError, shutil.Error) as erro:
+            messagebox.showerror("Erro ao importar", str(erro))
+            return
+
+        self.carregar_mods()
+        messagebox.showinfo("Mod importado", f"Mod importado com sucesso:\n{nome}")
 
     def alternar_selecionado(self):
-        path = self._selected_path()
-        if not path:
+        mod = self._selecionado()
+
+        if not mod:
             messagebox.showinfo("Mods", "Selecione um mod na lista.")
             return
-        mods_path = self.obter_pasta_mods()
-        disabled = self.obter_pasta_disabled()
-        if not mods_path or not disabled:
-            return
-        try:
-            if path.parent == mods_path:
-                destino = disabled / path.name
-            else:
-                destino = mods_path / path.name
-            if destino.exists():
-                if not messagebox.askyesno("Substituir mod", f"{destino.name} já existe no destino. Substituir?"):
-                    return
-                destino.unlink()
-            shutil.move(str(path), str(destino))
+
+        if self._pode_alterar():
+            try:
+                alternar_mod(self.app.server_path, mod)
+            except OSError as erro:
+                messagebox.showerror("Erro ao alterar mod", str(erro))
             self.carregar_mods()
-        except Exception as erro:
-            messagebox.showerror("Erro ao alterar mod", str(erro))
 
     def remover_selecionado(self):
-        path = self._selected_path()
-        if not path:
+        mod = self._selecionado()
+
+        if not mod:
             messagebox.showinfo("Mods", "Selecione um mod na lista.")
             return
-        if not messagebox.askyesno("Remover mod", f"Remover definitivamente o mod?\n\n{path.name}"):
-            return
-        try:
-            path.unlink()
+
+        if self._pode_alterar() and messagebox.askyesno(
+            "Remover mod", f"Remover definitivamente o mod?\n\n{mod.nome}"
+        ):
+            try:
+                remover_mod(mod)
+            except OSError as erro:
+                messagebox.showerror("Erro ao remover", str(erro))
             self.carregar_mods()
-        except Exception as erro:
-            messagebox.showerror("Erro ao remover", str(erro))
 
     def abrir_pasta_mods(self):
-        mods_path = self.obter_pasta_mods()
-        if not mods_path:
-            messagebox.showwarning("Nenhum servidor", "Carregue um servidor antes de abrir a pasta de mods.")
+        if not self.app.server_path:
+            messagebox.showwarning("Nenhum servidor", "Carregue um servidor primeiro.")
             return
-        mods_path.mkdir(parents=True, exist_ok=True)
+
+        pasta = pasta_importacao(self.app.server_path)
+        pasta.mkdir(parents=True, exist_ok=True)
+
         if os.name == "nt":
-            os.startfile(mods_path)
+            os.startfile(pasta)
         else:
-            subprocess.Popen(["xdg-open", str(mods_path)])
+            subprocess.Popen(["xdg-open", str(pasta)])

@@ -10,6 +10,8 @@ Autor: Bleidex Games & OpenAI
 """
 
 import customtkinter as ctk
+import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from pathlib import Path
@@ -20,13 +22,19 @@ from ui.ui_server import ServerConfigPage
 from ui.ui_mods import ModsPage
 from ui.ui_backup import BackupPage
 from ui.ui_logs import LogsPage
+from ui.ui_players import PlayersPage
 from ui.ui_settings import SettingsPage
+from core.auto_backup import backup_devido, fazer_backup
 from core.paths import ASSETS_DIR
+from core.preferences_manager import carregar_preferencias
 from core.theme import FONT, aplicar_tema, c
 
 DEFAULT_PALWORLD_SETTINGS_CONTENT = '[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(Difficulty=None,RandomizerType=None,RandomizerSeed="",bIsRandomizerPalLevelRandom=False,DayTimeSpeedRate=1.000000,NightTimeSpeedRate=1.000000,ExpRate=1.000000,PalCaptureRate=1.000000,PalSpawnNumRate=1.000000,PalDamageRateAttack=1.000000,PalDamageRateDefense=1.000000,PlayerDamageRateAttack=1.000000,PlayerDamageRateDefense=1.000000,PlayerStomachDecreaceRate=1.000000,PlayerStaminaDecreaceRate=1.000000,PlayerAutoHPRegeneRate=1.000000,PlayerAutoHpRegeneRateInSleep=1.000000,PalStomachDecreaceRate=1.000000,PalStaminaDecreaceRate=1.000000,PalAutoHPRegeneRate=1.000000,PalAutoHpRegeneRateInSleep=1.000000,BuildObjectHpRate=1.000000,BuildObjectDamageRate=1.000000,BuildObjectDeteriorationDamageRate=1.000000,CollectionDropRate=1.000000,CollectionObjectHpRate=1.000000,CollectionObjectRespawnSpeedRate=1.000000,EnemyDropItemRate=1.000000,DeathPenalty=All,bEnablePlayerToPlayerDamage=False,bEnableFriendlyFire=False,bEnableInvaderEnemy=True,bActiveUNKO=False,bEnableAimAssistPad=True,bEnableAimAssistKeyboard=False,DropItemMaxNum=3000,DropItemMaxNum_UNKO=100,BaseCampMaxNum=128,BaseCampWorkerMaxNum=15,DropItemAliveMaxHours=1.000000,bAutoResetGuildNoOnlinePlayers=False,AutoResetGuildTimeNoOnlinePlayers=72.000000,GuildPlayerMaxNum=20,BaseCampMaxNumInGuild=4,PalEggDefaultHatchingTime=72.000000,WorkSpeedRate=1.000000,AutoSaveSpan=30.000000,bIsMultiplay=False,bIsPvP=False,bHardcore=False,bPalLost=False,bCharacterRecreateInHardcore=False,bCanPickupOtherGuildDeathPenaltyDrop=False,bEnableNonLoginPenalty=True,bEnableFastTravel=True,bEnableFastTravelOnlyBaseCamp=False,bIsStartLocationSelectByMap=True,bExistPlayerAfterLogout=False,bEnableDefenseOtherGuildPlayer=False,bInvisibleOtherGuildBaseCampAreaFX=False,bBuildAreaLimit=False,ItemWeightRate=1.000000,CoopPlayerMaxNum=4,ServerPlayerMaxNum=32,ServerName="Default Palworld Server",ServerDescription="",AdminPassword="",ServerPassword="",bAllowClientMod=True,PublicPort=8211,PublicIP="",RCONEnabled=False,RCONPort=25575,Region="",bUseAuth=True,BanListURL="https://b.palworldgame.com/api/banlist.txt",RESTAPIEnabled=False,RESTAPIPort=8212,bShowPlayerList=False,ChatPostLimitPerMinute=30,CrossplayPlatforms=(Steam,Xbox,PS5,Mac),bIsUseBackupSaveData=True,LogFormatType=Text,bIsShowJoinLeftMessage=True,SupplyDropSpan=180,EnablePredatorBossPal=True,MaxBuildingLimitNum=0,ServerReplicatePawnCullDistance=15000.000000,bAllowGlobalPalboxExport=True,bAllowGlobalPalboxImport=False,EquipmentDurabilityDamageRate=1.000000,ItemContainerForceMarkDirtyInterval=1.000000,ItemCorruptionMultiplier=1.000000,DenyTechnologyList=,GuildRejoinCooldownMinutes=0,BlockRespawnTime=5.000000,RespawnPenaltyDurationThreshold=0.000000,RespawnPenaltyTimeScale=2.000000,bDisplayPvPItemNumOnWorldMap_BaseCamp=False,bDisplayPvPItemNumOnWorldMap_Player=False,AdditionalDropItemWhenPlayerKillingInPvPMode="PlayerDropItem",AdditionalDropItemNumWhenPlayerKillingInPvPMode=1,bAdditionalDropItemWhenPlayerKillingInPvPMode=False,bAllowEnhanceStat_Health=True,bAllowEnhanceStat_Attack=True,bAllowEnhanceStat_Stamina=True,bAllowEnhanceStat_Weight=True,bAllowEnhanceStat_WorkSpeed=True)\n'
 
 class PalworldServerManager(ctk.CTk):
+    INTERVALO_BACKUP_MS = 60_000
+    ESPERA_APOS_FALHA_S = 15 * 60
+
     def __init__(self):
         super().__init__()
 
@@ -62,6 +70,10 @@ class PalworldServerManager(ctk.CTk):
         self.create_layout()
         self.carregar_ultimo_servidor()
         self.show_page("dashboard")
+
+        self.verificando_backup = False
+        self.proxima_tentativa_backup = 0.0
+        self.after(self.INTERVALO_BACKUP_MS, self.verificar_backup_automatico)
 
     # =========================================================
     # Layout principal
@@ -116,6 +128,7 @@ class PalworldServerManager(ctk.CTk):
         buttons = [
             ("dashboard", "🏠", "Dashboard"),
             ("server", "🖥", "Servidor"),
+            ("players", "👥", "Jogadores"),
             ("mods", "📦", "Mods"),
             ("backups", "💾", "Backups"),
             ("logs", "📜", "Logs"),
@@ -189,6 +202,64 @@ class PalworldServerManager(ctk.CTk):
         )
         self.author_text.pack(side="right", padx=14)
 
+    def registrar_atividade(self, mensagem):
+        dashboard = self.page_cache.get("dashboard")
+        if dashboard is not None and dashboard.winfo_exists():
+            dashboard.log(mensagem)
+
+    def verificar_backup_automatico(self):
+        """Roda a cada minuto; o trabalho pesado fica em outra thread."""
+
+        self.after(self.INTERVALO_BACKUP_MS, self.verificar_backup_automatico)
+
+        preferencias = carregar_preferencias()
+        servidor, ini = self.server_path, self.ini_path
+
+        if (
+            not preferencias["world_backup_enabled"]
+            or not servidor
+            or self.operacao
+            or self.verificando_backup
+            or time.monotonic() < self.proxima_tentativa_backup
+        ):
+            return
+
+        self.verificando_backup = True
+
+        def verificar():
+            devido = False
+            try:
+                devido = backup_devido(servidor, preferencias["world_backup_hours"])
+            except OSError:
+                pass
+            self.after(0, lambda: iniciar(devido))
+
+        def iniciar(devido):
+            self.verificando_backup = False
+
+            # Outra operação pode ter começado durante a verificação.
+            if devido and not self.operacao:
+                self.operacao = "Backup automático do mundo"
+                self.set_status("Backup automático do mundo...")
+                threading.Thread(target=copiar, daemon=True).start()
+
+        def copiar():
+            try:
+                arquivo = fazer_backup(servidor, ini, preferencias["world_backup_limit"])
+                mensagem, falhou = f"Backup automático do mundo: {arquivo.name}", False
+            except Exception as erro:
+                mensagem, falhou = f"O backup automático falhou: {erro}", True
+            self.after(0, lambda: concluir(mensagem, falhou))
+
+        def concluir(mensagem, falhou):
+            self.operacao = None
+            if falhou:
+                self.proxima_tentativa_backup = time.monotonic() + self.ESPERA_APOS_FALHA_S
+            self.registrar_atividade(mensagem)
+            self.set_status(mensagem)
+
+        threading.Thread(target=verificar, daemon=True).start()
+
     def ao_fechar(self):
         if self.operacao and not messagebox.askyesno(
             "Operação em andamento",
@@ -244,6 +315,7 @@ class PalworldServerManager(ctk.CTk):
         factories = {
             "dashboard": DashboardPage,
             "server": ServerConfigPage,
+            "players": PlayersPage,
             "mods": ModsPage,
             "backups": BackupPage,
             "logs": LogsPage,
@@ -296,7 +368,7 @@ class PalworldServerManager(ctk.CTk):
         Use quando trocar de instalação/INI.
         """
 
-        for page_id in ("server", "mods", "backups", "logs"):
+        for page_id in ("server", "players", "mods", "backups", "logs"):
             self.descartar_pagina(page_id)
 
     def descartar_pagina(self, page_id):
@@ -372,6 +444,9 @@ class PalworldServerManager(ctk.CTk):
         self.carregar_servidor(server_path, salvar=True, mostrar_mensagem=True)
 
     def carregar_ultimo_servidor(self):
+        if not carregar_preferencias()["open_last_server"]:
+            return
+
         caminho_salvo = obter_server_path()
 
         if not caminho_salvo:

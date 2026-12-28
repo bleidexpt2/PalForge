@@ -14,6 +14,7 @@ from datetime import datetime
 import shutil
 
 from core.paths import BACKUP_DIR
+from core.preferences_manager import carregar_preferencias
 
 
 def garantir_pasta_backup():
@@ -32,7 +33,11 @@ def criar_backup_ini(ini_path):
     data = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     destino = BACKUP_DIR / f"PalWorldSettings_backup_{data}.ini"
 
-    shutil.copy2(ini_path, destino)
+    # Sem copiar a data do INI: a do backup é a de quando ele foi criado.
+    shutil.copyfile(ini_path, destino)
+
+    for antigo in listar_backups()[carregar_preferencias()["backup_limit"]:]:
+        antigo.unlink(missing_ok=True)
 
     return destino
 
@@ -44,7 +49,7 @@ def listar_backups():
 
     return sorted(
         backups,
-        key=lambda arquivo: arquivo.stat().st_mtime,
+        key=lambda arquivo: arquivo.name,  # O nome contém a data de criação.
         reverse=True
     )
 
