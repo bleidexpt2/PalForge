@@ -1,0 +1,8 @@
+{
+    "ServerName": {
+        "label": "Nome do Servidor",
+        "tab": "Servidor",
+        "type": "text",
+        "description": "Nome exibido na lista de servidores."
+    }
+}

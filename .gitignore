@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# Builds (PyInstaller / Inno Setup)
+/build/
+/dist/
+/_internal/
+/Installer/
+
+# Dados locais do usuário (caminhos e senhas do servidor)
+/data/app_settings.json
+/data/preferences.json
+/backups/
+/logs/
+
+# SteamCMD baixado pelo programa
+/tools/
