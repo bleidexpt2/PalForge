@@ -1,11 +1,11 @@
 ﻿[Setup]
 AppName=PalForge
-AppVersion=1.2.0 Beta
+AppVersion=1.2.1 Beta
 AppPublisher=Bleidex Games
 DefaultDirName={autopf}\PalForge
 DefaultGroupName=PalForge
 OutputDir=Installer
-OutputBaseFilename=PalForge_Setup_1.2.0_Beta
+OutputBaseFilename=PalForge_Setup_1.2.1_Beta
 UninstallDisplayIcon={app}\PalForge.exe
 CloseApplications=yes
 Compression=lzma

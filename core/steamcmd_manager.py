@@ -20,6 +20,11 @@ from core.paths import TOOLS_DIR
 
 PALWORLD_SERVER_APP_ID = "2394010"
 
+# O SteamCMD fecha com este código quando acabou de se atualizar (sempre
+# acontece na primeira execução). Basta executar o comando de novo.
+CODIGO_REINICIAR = 7
+MAX_TENTATIVAS = 3
+
 STEAMCMD_DIR = TOOLS_DIR / "steamcmd"
 STEAMCMD_EXE = STEAMCMD_DIR / "steamcmd.exe"
 STEAMCMD_ZIP_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
@@ -87,12 +92,7 @@ def executar_steamcmd(argumentos, log_callback=None):
         if log_callback:
             log_callback(linha.rstrip())
 
-    codigo = processo.wait()
-
-    if codigo != 0:
-        raise RuntimeError(f"SteamCMD terminou com erro. Código: {codigo}")
-
-    return True
+    return processo.wait()
 
 
 def instalar_ou_atualizar_servidor(pasta_destino, log_callback=None):
@@ -107,7 +107,21 @@ def instalar_ou_atualizar_servidor(pasta_destino, log_callback=None):
         "+quit",
     ]
 
-    executar_steamcmd(argumentos, log_callback=log_callback)
+    for tentativa in range(1, MAX_TENTATIVAS + 1):
+        codigo = executar_steamcmd(argumentos, log_callback=log_callback)
+
+        if codigo != CODIGO_REINICIAR or tentativa == MAX_TENTATIVAS:
+            break
+
+        if log_callback:
+            log_callback("O SteamCMD precisou reiniciar. Continuando a instalação...")
+
+    if codigo != 0:
+        raise RuntimeError(
+            f"O SteamCMD terminou com erro (código {codigo}).\n\n"
+            "Confira a internet e o espaço em disco e tente novamente. "
+            "Os detalhes estão no painel Atividade."
+        )
 
     return pasta_destino
 
