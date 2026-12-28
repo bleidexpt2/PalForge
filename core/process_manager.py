@@ -9,6 +9,7 @@ Autor: Bleidex Games & OpenAI
 =============================================
 """
 
+import csv
 from pathlib import Path
 import subprocess
 import os
@@ -18,6 +19,7 @@ from datetime import datetime
 
 SERVER_PROCESS_NAMES = [
     "PalServer-Win64-Shipping-Cmd.exe",
+    "PalServer-Win64-Shipping.exe",
     "PalServer.exe",
 ]
 
@@ -33,6 +35,7 @@ def _run_command(command):
         encoding="utf-8",
         errors="ignore",
         shell=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 
@@ -96,32 +99,32 @@ def encontrar_processo():
     return encontrados[0]
 
 
-def listar_processos_palworld():
-    proc = encontrar_processo()
+def _processos_tasklist():
+    """
+    Detecção sem psutil. Retorna [(nome, pid, memória em bytes)], com o
+    processo principal do jogo primeiro.
+    """
 
-    if not proc:
+    if os.name != "nt":
         return []
 
-    try:
-        return [f"{proc.name()} PID={proc.pid}"]
-    except Exception:
-        return ["PalServer"]
+    esperados = [nome.lower() for nome in SERVER_PROCESS_NAMES]
+    encontrados = []
 
-    result = _run_command(["ps", "aux"])
-    linhas = []
+    for linha in csv.reader(_run_command(["tasklist", "/FO", "CSV", "/NH"]).stdout.splitlines()):
+        if len(linha) >= 5 and linha[0].lower() in esperados:
+            digitos = "".join(ch for ch in linha[4] if ch.isdigit())
+            encontrados.append((linha[0], linha[1], int(digitos or 0) * 1024))
 
-    for linha in result.stdout.splitlines():
-        if "palserver" in linha.lower():
-            linhas.append(linha)
-
-    return linhas
+    encontrados.sort(key=lambda item: esperados.index(item[0].lower()))
+    return encontrados
 
 
 def processo_rodando():
-    if encontrar_processo():
-        return True
+    if _get_psutil():
+        return encontrar_processo() is not None
 
-    return len(listar_processos_palworld()) > 0
+    return bool(_processos_tasklist())
 
 
 def obter_status_processo():
@@ -167,17 +170,18 @@ def obter_status_processo():
         except Exception:
             pass
 
-    linhas = listar_processos_palworld()
-    online = len(linhas) > 0
+    encontrados = _processos_tasklist()
+    online = bool(encontrados)
+    nome, pid, memoria = encontrados[0] if online else ("--", "--", None)
 
     return {
         "online": online,
-        "pid": "--",
-        "processo": "PalServer" if online else "--",
+        "pid": pid,
+        "processo": nome,
         "cpu": "--",
-        "ram": "--",
+        "ram": _format_bytes(memoria) if online else "--",
         "uptime": obter_uptime_formatado() if online else "00:00:00",
-        "processos": linhas,
+        "processos": [item[0] for item in encontrados],
         "psutil": False,
     }
 
@@ -219,7 +223,8 @@ def iniciar_servidor(pasta_servidor, argumentos_extra=None):
 def parar_servidor():
     """
     Para o servidor matando os processos conhecidos.
-    Futuramente será substituído por RCON shutdown.
+    Último recurso: não salva o mundo. Prefira
+    server_control.parar_com_seguranca.
     """
 
     global _PROCESS_START_TIME
@@ -234,6 +239,7 @@ def parar_servidor():
                 text=True,
                 encoding="utf-8",
                 errors="ignore",
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
 
             if result.returncode == 0:
@@ -246,13 +252,6 @@ def parar_servidor():
 
     subprocess.run(["pkill", "-f", "PalServer"], capture_output=True)
     _PROCESS_START_TIME = None
-    return True
-
-
-def reiniciar_servidor(pasta_servidor, argumentos_extra=None):
-    parar_servidor()
-    time.sleep(3)
-    iniciar_servidor(pasta_servidor, argumentos_extra=argumentos_extra)
     return True
 
 

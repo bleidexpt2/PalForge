@@ -1,6 +1,6 @@
 [Setup]
 AppName=PalForge
-AppVersion=1.1.0 Beta
+AppVersion=1.2.0 Beta
 AppPublisher=Bleidex Games
 DefaultDirName={autopf}\PalForge
 DefaultGroupName=PalForge
@@ -9,6 +9,7 @@ OutputBaseFilename=PalForge_Setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=assets\palforge.ico
 
 [Files]
 Source: "dist\PalForge\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs

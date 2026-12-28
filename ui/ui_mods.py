@@ -11,7 +11,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import customtkinter as ctk
 
-from core.theme import c
+from core.theme import FONT, c
 
 
 IGNORAR_PAKS = {
@@ -41,14 +41,14 @@ class ModsPage(ctk.CTkFrame):
         ctk.CTkLabel(
             header,
             text="📦 Mods",
-            font=("Arial", 30, "bold"),
+            font=(FONT, 30, "bold"),
             text_color=c("text"),
         ).pack(anchor="w")
 
         ctk.CTkLabel(
             header,
             text="Gerencie os arquivos .pak instalados no servidor.",
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("muted"),
         ).pack(anchor="w", pady=(4, 0))
 
@@ -79,7 +79,7 @@ class ModsPage(ctk.CTkFrame):
         self.btn_toggle.pack(side="right", padx=(8, 14), pady=14)
 
         self.info_label = ctk.CTkLabel(
-            self, text="", font=("Arial", 12), text_color=c("muted"),
+            self, text="", font=(FONT, 12), text_color=c("muted"),
             anchor="w",
         )
         self.info_label.pack(fill="x", padx=30, pady=(0, 8))
@@ -111,7 +111,7 @@ class ModsPage(ctk.CTkFrame):
         self.tree.column("pasta", width=520, minwidth=220, anchor="w")
         self.tree.grid(row=0, column=0, sticky="nsew")
 
-        scrollbar = ttk.Scrollbar(table_host, orient="vertical", command=self.tree.yview)
+        scrollbar = ctk.CTkScrollbar(table_host, orientation="vertical", command=self.tree.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
         self.tree.configure(yscrollcommand=scrollbar.set)
 
@@ -122,7 +122,7 @@ class ModsPage(ctk.CTkFrame):
         menu.pack(fill="x", padx=12, pady=(0, 12))
         ctk.CTkButton(
             menu, text="🗑 Remover selecionado", width=180,
-            fg_color="#7f1d1d", hover_color="#991b1b",
+            fg_color=c("red_dark"), hover_color=c("red_hover"),
             command=self.remover_selecionado,
         ).pack(side="right")
 
@@ -139,14 +139,17 @@ class ModsPage(ctk.CTkFrame):
             foreground=c("text"),
             rowheight=34,
             borderwidth=0,
-            font=("Arial", 11),
+            bordercolor=c("card"),
+            lightcolor=c("card"),
+            darkcolor=c("card"),
+            font=(FONT, 11),
         )
         style.configure(
             "PalForge.Treeview.Heading",
             background=c("button_dark"),
             foreground=c("text"),
             relief="flat",
-            font=("Arial", 11, "bold"),
+            font=(FONT, 11, "bold"),
         )
         style.map(
             "PalForge.Treeview",
@@ -225,8 +228,8 @@ class ModsPage(ctk.CTkFrame):
             if selected_path and path == selected_path:
                 to_reselect = item
 
-        self.tree.tag_configure("active", foreground="#86efac")
-        self.tree.tag_configure("inactive", foreground="#fca5a5")
+        self.tree.tag_configure("active", foreground=c("green"))
+        self.tree.tag_configure("inactive", foreground=c("red"))
         if to_reselect:
             self.tree.selection_set(to_reselect)
             self.tree.see(to_reselect)

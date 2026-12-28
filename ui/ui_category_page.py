@@ -15,6 +15,8 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
+from core.theme import FONT, c
+
 from core.paths import BACKUP_DIR
 from core.parser_ini import PalworldConfigParser
 from core.config_schema import get_fields_by_category
@@ -25,7 +27,7 @@ class ConfigCategoryPage(ctk.CTkFrame):
     """Página genérica para editar uma categoria do config_schema."""
 
     def __init__(self, parent, app, category_name, title, subtitle):
-        super().__init__(parent, fg_color="#0f1117", corner_radius=0)
+        super().__init__(parent, fg_color=c("bg"), corner_radius=0)
 
         self.app = app
         self.category_name = category_name
@@ -69,21 +71,21 @@ class ConfigCategoryPage(ctk.CTkFrame):
         title = ctk.CTkLabel(
             header,
             text=self.title,
-            font=("Arial", 30, "bold"),
-            text_color="white",
+            font=(FONT, 30, "bold"),
+            text_color=c("text"),
         )
         title.pack(anchor="w")
 
         subtitle = ctk.CTkLabel(
             header,
             text=self.subtitle,
-            font=("Arial", 14),
-            text_color="#9aa4b2",
+            font=(FONT, 14),
+            text_color=c("muted"),
         )
         subtitle.pack(anchor="w", pady=(4, 0))
 
     def toolbar(self):
-        bar = ctk.CTkFrame(self, fg_color="#151923", corner_radius=14)
+        bar = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=14)
         bar.pack(fill="x", padx=28, pady=(0, 10))
 
         search = ctk.CTkEntry(
@@ -100,8 +102,8 @@ class ConfigCategoryPage(ctk.CTkFrame):
         total_label = ctk.CTkLabel(
             bar,
             text=f"{total} configurações em {self.category_name}",
-            text_color="#9aa4b2",
-            font=("Arial", 12),
+            text_color=c("muted"),
+            font=(FONT, 12),
         )
         total_label.pack(side="right", padx=16)
 
@@ -122,7 +124,7 @@ class ConfigCategoryPage(ctk.CTkFrame):
 
         self.help_panel = ctk.CTkFrame(
             self.main_wrapper,
-            fg_color="#151923",
+            fg_color=c("card"),
             corner_radius=16,
             width=300,
         )
@@ -144,15 +146,15 @@ class ConfigCategoryPage(ctk.CTkFrame):
         title = ctk.CTkLabel(
             self.help_panel,
             text="💡 Ajuda",
-            font=("Arial", 20, "bold"),
-            text_color="white",
+            font=(FONT, 20, "bold"),
+            text_color=c("text"),
         )
         title.pack(anchor="w", padx=18, pady=(18, 8))
 
         self.help_textbox = ctk.CTkTextbox(
             self.help_panel,
-            fg_color="#0f1117",
-            text_color="#d1d5db",
+            fg_color=c("bg"),
+            text_color=c("text"),
             corner_radius=12,
             wrap="word",
         )
@@ -171,8 +173,8 @@ class ConfigCategoryPage(ctk.CTkFrame):
             label = ctk.CTkLabel(
                 self.scroll,
                 text="Nenhuma configuração encontrada.",
-                font=("Arial", 18, "bold"),
-                text_color="white",
+                font=(FONT, 18, "bold"),
+                text_color=c("text"),
             )
             label.pack(pady=40)
             return
@@ -193,14 +195,14 @@ class ConfigCategoryPage(ctk.CTkFrame):
                 row += 1
 
     def make_section(self, title):
-        section = ctk.CTkFrame(self.scroll, fg_color="#151923", corner_radius=16)
+        section = ctk.CTkFrame(self.scroll, fg_color=c("card"), corner_radius=16)
         section.pack(fill="x", pady=10)
 
         label = ctk.CTkLabel(
             section,
             text=title,
-            font=("Arial", 20, "bold"),
-            text_color="white",
+            font=(FONT, 20, "bold"),
+            text_color=c("text"),
         )
         label.grid(row=0, column=0, columnspan=4, sticky="w", padx=18, pady=(16, 12))
 
@@ -212,14 +214,14 @@ class ConfigCategoryPage(ctk.CTkFrame):
         return section
 
     def footer_buttons(self):
-        footer = ctk.CTkFrame(self, fg_color="#151923", corner_radius=14)
+        footer = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=14)
         footer.pack(fill="x", padx=28, pady=(8, 18))
 
         info = ctk.CTkLabel(
             footer,
             text=f"Arquivo: {self.app.ini_path}",
-            font=("Arial", 12),
-            text_color="#9aa4b2",
+            font=(FONT, 12),
+            text_color=c("muted"),
             wraplength=740,
             justify="left",
         )
@@ -230,8 +232,8 @@ class ConfigCategoryPage(ctk.CTkFrame):
             text="🔄 Recarregar",
             width=130,
             height=38,
-            fg_color="#374151",
-            hover_color="#4b5563",
+            fg_color=c("button_dark"),
+            hover_color=c("button_dark_hover"),
             command=self.reload,
         )
         btn_reload.pack(side="right", padx=(8, 18), pady=14)
@@ -241,7 +243,7 @@ class ConfigCategoryPage(ctk.CTkFrame):
             text="💾 Aplicar Alterações",
             width=190,
             height=38,
-            font=("Arial", 13, "bold"),
+            font=(FONT, 13, "bold"),
             command=self.save_changes,
         )
         btn_save.pack(side="right", padx=8, pady=14)
@@ -284,22 +286,22 @@ class ConfigCategoryPage(ctk.CTkFrame):
     def empty_state(self):
         self.header()
 
-        card = ctk.CTkFrame(self, fg_color="#151923", corner_radius=16)
+        card = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=16)
         card.pack(fill="both", expand=True, padx=28, pady=12)
 
         label = ctk.CTkLabel(
             card,
             text="Nenhum PalWorldSettings.ini foi carregado ainda.",
-            font=("Arial", 22, "bold"),
-            text_color="white",
+            font=(FONT, 22, "bold"),
+            text_color=c("text"),
         )
         label.pack(anchor="w", padx=24, pady=(28, 8))
 
         desc = ctk.CTkLabel(
             card,
             text="Clique no botão abaixo e selecione a pasta raiz do seu servidor Palworld.",
-            font=("Arial", 14),
-            text_color="#9aa4b2",
+            font=(FONT, 14),
+            text_color=c("muted"),
         )
         desc.pack(anchor="w", padx=24, pady=(0, 20))
 
@@ -308,7 +310,7 @@ class ConfigCategoryPage(ctk.CTkFrame):
             text="📁 Localizar Servidor",
             width=220,
             height=42,
-            font=("Arial", 14, "bold"),
+            font=(FONT, 14, "bold"),
             command=self.app.localizar_servidor,
         )
         btn.pack(anchor="w", padx=24, pady=(0, 24))
@@ -316,22 +318,22 @@ class ConfigCategoryPage(ctk.CTkFrame):
     def error_state(self, message):
         self.header()
 
-        card = ctk.CTkFrame(self, fg_color="#151923", corner_radius=16)
+        card = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=16)
         card.pack(fill="both", expand=True, padx=28, pady=12)
 
         label = ctk.CTkLabel(
             card,
             text="Erro ao carregar o INI",
-            font=("Arial", 22, "bold"),
-            text_color="#f87171",
+            font=(FONT, 22, "bold"),
+            text_color=c("red"),
         )
         label.pack(anchor="w", padx=24, pady=(28, 8))
 
         desc = ctk.CTkLabel(
             card,
             text=message,
-            font=("Arial", 14),
-            text_color="#d1d5db",
+            font=(FONT, 14),
+            text_color=c("text"),
             wraplength=850,
             justify="left",
         )
@@ -387,5 +389,4 @@ class ConfigCategoryPage(ctk.CTkFrame):
         return backup_path
 
     def set_status(self, message):
-        if hasattr(self.app, "status_text"):
-            self.app.status_text.configure(text=f"PalForge 0.1.0  •  {message}")
+        self.app.set_status(message)

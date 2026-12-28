@@ -10,6 +10,7 @@ Autor: Bleidex Games & OpenAI
 """
 
 import customtkinter as ctk
+import tkinter as tk
 from tkinter import filedialog, messagebox
 from pathlib import Path
 from ui.ui_dashboard import DashboardPage
@@ -20,7 +21,8 @@ from ui.ui_mods import ModsPage
 from ui.ui_backup import BackupPage
 from ui.ui_logs import LogsPage
 from ui.ui_settings import SettingsPage
-from core.theme import c
+from core.paths import ASSETS_DIR
+from core.theme import FONT, aplicar_tema, c
 
 DEFAULT_PALWORLD_SETTINGS_CONTENT = '[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(Difficulty=None,RandomizerType=None,RandomizerSeed="",bIsRandomizerPalLevelRandom=False,DayTimeSpeedRate=1.000000,NightTimeSpeedRate=1.000000,ExpRate=1.000000,PalCaptureRate=1.000000,PalSpawnNumRate=1.000000,PalDamageRateAttack=1.000000,PalDamageRateDefense=1.000000,PlayerDamageRateAttack=1.000000,PlayerDamageRateDefense=1.000000,PlayerStomachDecreaceRate=1.000000,PlayerStaminaDecreaceRate=1.000000,PlayerAutoHPRegeneRate=1.000000,PlayerAutoHpRegeneRateInSleep=1.000000,PalStomachDecreaceRate=1.000000,PalStaminaDecreaceRate=1.000000,PalAutoHPRegeneRate=1.000000,PalAutoHpRegeneRateInSleep=1.000000,BuildObjectHpRate=1.000000,BuildObjectDamageRate=1.000000,BuildObjectDeteriorationDamageRate=1.000000,CollectionDropRate=1.000000,CollectionObjectHpRate=1.000000,CollectionObjectRespawnSpeedRate=1.000000,EnemyDropItemRate=1.000000,DeathPenalty=All,bEnablePlayerToPlayerDamage=False,bEnableFriendlyFire=False,bEnableInvaderEnemy=True,bActiveUNKO=False,bEnableAimAssistPad=True,bEnableAimAssistKeyboard=False,DropItemMaxNum=3000,DropItemMaxNum_UNKO=100,BaseCampMaxNum=128,BaseCampWorkerMaxNum=15,DropItemAliveMaxHours=1.000000,bAutoResetGuildNoOnlinePlayers=False,AutoResetGuildTimeNoOnlinePlayers=72.000000,GuildPlayerMaxNum=20,BaseCampMaxNumInGuild=4,PalEggDefaultHatchingTime=72.000000,WorkSpeedRate=1.000000,AutoSaveSpan=30.000000,bIsMultiplay=False,bIsPvP=False,bHardcore=False,bPalLost=False,bCharacterRecreateInHardcore=False,bCanPickupOtherGuildDeathPenaltyDrop=False,bEnableNonLoginPenalty=True,bEnableFastTravel=True,bEnableFastTravelOnlyBaseCamp=False,bIsStartLocationSelectByMap=True,bExistPlayerAfterLogout=False,bEnableDefenseOtherGuildPlayer=False,bInvisibleOtherGuildBaseCampAreaFX=False,bBuildAreaLimit=False,ItemWeightRate=1.000000,CoopPlayerMaxNum=4,ServerPlayerMaxNum=32,ServerName="Default Palworld Server",ServerDescription="",AdminPassword="",ServerPassword="",bAllowClientMod=True,PublicPort=8211,PublicIP="",RCONEnabled=False,RCONPort=25575,Region="",bUseAuth=True,BanListURL="https://b.palworldgame.com/api/banlist.txt",RESTAPIEnabled=False,RESTAPIPort=8212,bShowPlayerList=False,ChatPostLimitPerMinute=30,CrossplayPlatforms=(Steam,Xbox,PS5,Mac),bIsUseBackupSaveData=True,LogFormatType=Text,bIsShowJoinLeftMessage=True,SupplyDropSpan=180,EnablePredatorBossPal=True,MaxBuildingLimitNum=0,ServerReplicatePawnCullDistance=15000.000000,bAllowGlobalPalboxExport=True,bAllowGlobalPalboxImport=False,EquipmentDurabilityDamageRate=1.000000,ItemContainerForceMarkDirtyInterval=1.000000,ItemCorruptionMultiplier=1.000000,DenyTechnologyList=,GuildRejoinCooldownMinutes=0,BlockRespawnTime=5.000000,RespawnPenaltyDurationThreshold=0.000000,RespawnPenaltyTimeScale=2.000000,bDisplayPvPItemNumOnWorldMap_BaseCamp=False,bDisplayPvPItemNumOnWorldMap_Player=False,AdditionalDropItemWhenPlayerKillingInPvPMode="PlayerDropItem",AdditionalDropItemNumWhenPlayerKillingInPvPMode=1,bAdditionalDropItemWhenPlayerKillingInPvPMode=False,bAllowEnhanceStat_Health=True,bAllowEnhanceStat_Attack=True,bAllowEnhanceStat_Stamina=True,bAllowEnhanceStat_Weight=True,bAllowEnhanceStat_WorkSpeed=True)\n'
 
@@ -34,6 +36,16 @@ class PalworldServerManager(ctk.CTk):
 
         ctk.set_appearance_mode("Dark")
         ctk.set_default_color_theme("blue")
+        aplicar_tema(ctk)
+
+        try:
+            self.iconbitmap(str(ASSETS_DIR / "palforge.ico"))
+        except tk.TclError:
+            pass
+
+        # Nome da operação longa em andamento (backup, atualização...), se houver.
+        self.operacao = None
+        self.protocol("WM_DELETE_WINDOW", self.ao_fechar)
 
         self.active_page = None
         self.sidebar_buttons = {}
@@ -46,8 +58,6 @@ class PalworldServerManager(ctk.CTk):
         self.server_path = None
         self.ini_path = None
         self.mods_path = None
-
-        self.dashboard_value_labels = {}
 
         self.create_layout()
         self.carregar_ultimo_servidor()
@@ -63,63 +73,9 @@ class PalworldServerManager(ctk.CTk):
         self.root_frame = ctk.CTkFrame(self, fg_color=c("bg"), corner_radius=0)
         self.root_frame.pack(fill="both", expand=True)
 
-        self.create_topbar()
-        self.create_body()
+        # A barra de status entra primeiro para nunca ser cortada.
         self.create_statusbar()
-
-    def create_topbar(self):
-        self.topbar = ctk.CTkFrame(
-            self.root_frame,
-            height=56,
-            fg_color=c("card"),
-            corner_radius=0,
-        )
-        self.topbar.pack(side="top", fill="x")
-        self.topbar.pack_propagate(False)
-
-        self.logo_box = ctk.CTkFrame(
-            self.topbar,
-            width=86,
-            fg_color=c("sidebar_active"),
-            corner_radius=0,
-        )
-        self.logo_box.pack(side="left", fill="y")
-        self.logo_box.pack_propagate(False)
-
-        self.logo_label = ctk.CTkLabel(
-            self.logo_box,
-            text="⚒",
-            font=("Arial", 28, "bold"),
-            text_color=c("text"),
-        )
-        self.logo_label.pack(expand=True)
-
-        self.title_frame = ctk.CTkFrame(self.topbar, fg_color="transparent")
-        self.title_frame.pack(side="left", padx=18)
-
-        self.app_title = ctk.CTkLabel(
-            self.title_frame,
-            text=f"⚒ {APP_NAME}",
-            font=("Arial", 22, "bold"),
-            text_color=c("text"),
-        )
-        self.app_title.pack(anchor="w")
-
-        self.app_subtitle = ctk.CTkLabel(
-            self.title_frame,
-            text=APP_SUBTITLE,
-            font=("Arial", 12),
-            text_color=c("muted"),
-        )
-        self.app_subtitle.pack(anchor="w")
-
-        self.server_status = ctk.CTkLabel(
-            self.topbar,
-            text="Nenhum servidor carregado",
-            font=("Arial", 13),
-            text_color=c("muted"),
-        )
-        self.server_status.pack(side="right", padx=20)
+        self.create_body()
 
     def create_body(self):
         self.body = ctk.CTkFrame(self.root_frame, fg_color=c("bg"), corner_radius=0)
@@ -138,6 +94,25 @@ class PalworldServerManager(ctk.CTk):
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
 
+        brand = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        brand.pack(fill="x", padx=16, pady=(20, 18))
+
+        try:
+            self.logo_image = tk.PhotoImage(master=self, file=str(ASSETS_DIR / "logo.png"))
+            tk.Label(brand, image=self.logo_image, bg=c("sidebar"), bd=0).pack(side="left", padx=(0, 10))
+        except tk.TclError:
+            pass
+
+        names = ctk.CTkFrame(brand, fg_color="transparent")
+        names.pack(side="left")
+
+        ctk.CTkLabel(
+            names, text=APP_NAME, font=(FONT, 22, "bold"), text_color=c("text"), height=26,
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            names, text="Servidor Palworld", font=(FONT, 12), text_color=c("cyan"), height=18,
+        ).pack(anchor="w")
+
         buttons = [
             ("dashboard", "🏠", "Dashboard"),
             ("server", "🖥", "Servidor"),
@@ -153,7 +128,7 @@ class PalworldServerManager(ctk.CTk):
                 text=f"{icon}   {label}",
                 width=204,
                 height=44,
-                font=("Arial", 15, "bold"),
+                font=(FONT, 15, "bold"),
                 anchor="w",
                 fg_color="transparent",
                 hover_color=c("sidebar_hover"),
@@ -164,28 +139,25 @@ class PalworldServerManager(ctk.CTk):
             btn.pack(pady=5, padx=12)
             self.sidebar_buttons[page_id] = btn
 
-        spacer = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        spacer = ctk.CTkFrame(self.sidebar, fg_color="transparent", height=1)
         spacer.pack(fill="both", expand=True)
 
         footer = ctk.CTkFrame(self.sidebar, fg_color=c("card"), corner_radius=14)
         footer.pack(fill="x", padx=12, pady=14)
 
-        forge = ctk.CTkLabel(
-            footer,
-            text="⚒ PalForge",
-            font=("Arial", 16, "bold"),
-            text_color=c("cyan"),
-        )
-        forge.pack(anchor="w", padx=14, pady=(12, 0))
+        ctk.CTkLabel(
+            footer, text="SERVIDOR", font=(FONT, 11, "bold"), text_color=c("muted"), height=16,
+        ).pack(anchor="w", padx=14, pady=(12, 2))
 
-        slogan = ctk.CTkLabel(
+        self.server_status = ctk.CTkLabel(
             footer,
-            text="Simples • Prático • Plus\nby Bleidex Games",
-            font=("Arial", 11),
+            text="Nenhum servidor carregado",
+            font=(FONT, 13, "bold"),
             text_color=c("muted"),
             justify="left",
+            wraplength=172,
         )
-        slogan.pack(anchor="w", padx=14, pady=(4, 12))
+        self.server_status.pack(anchor="w", padx=14, pady=(0, 12))
 
     def create_content_area(self):
         self.content = ctk.CTkFrame(self.body, fg_color=c("bg"), corner_radius=0)
@@ -203,19 +175,31 @@ class PalworldServerManager(ctk.CTk):
 
         self.status_text = ctk.CTkLabel(
             self.statusbar,
-            text=f"{APP_NAME} {VERSION}  •  Ready",
-            font=("Arial", 12),
+            text=f"{APP_NAME} {VERSION}  •  Pronto",
+            font=(FONT, 12),
             text_color=c("muted"),
         )
         self.status_text.pack(side="left", padx=14)
 
         self.author_text = ctk.CTkLabel(
             self.statusbar,
-            text=f"Built by {AUTHOR}",
-            font=("Arial", 12),
+            text=f"por {AUTHOR}",
+            font=(FONT, 12),
             text_color=c("muted"),
         )
         self.author_text.pack(side="right", padx=14)
+
+    def ao_fechar(self):
+        if self.operacao and not messagebox.askyesno(
+            "Operação em andamento",
+            f"{self.operacao}: ainda não terminou.\n\nFechar agora vai interromper. Fechar mesmo assim?",
+        ):
+            return
+
+        self.destroy()
+
+    def set_status(self, message):
+        self.status_text.configure(text=f"{APP_NAME} {VERSION}  •  {message}")
 
     # =========================================================
     # Navegação
@@ -313,17 +297,20 @@ class PalworldServerManager(ctk.CTk):
         """
 
         for page_id in ("server", "mods", "backups", "logs"):
-            page = self.page_cache.pop(page_id, None)
+            self.descartar_pagina(page_id)
 
-            if page is None:
-                continue
+    def descartar_pagina(self, page_id):
+        page = self.page_cache.pop(page_id, None)
 
-            try:
-                if page is self.current_page_widget:
-                    self.current_page_widget = None
-                page.destroy()
-            except Exception:
-                pass
+        if page is None:
+            return
+
+        try:
+            if page is self.current_page_widget:
+                self.current_page_widget = None
+            page.destroy()
+        except Exception:
+            pass
 
     # =========================================================
     # Utilidades visuais
@@ -336,7 +323,7 @@ class PalworldServerManager(ctk.CTk):
         label_title = ctk.CTkLabel(
             header,
             text=title,
-            font=("Arial", 30, "bold"),
+            font=(FONT, 30, "bold"),
             text_color=c("text"),
         )
         label_title.pack(anchor="w")
@@ -344,187 +331,10 @@ class PalworldServerManager(ctk.CTk):
         label_subtitle = ctk.CTkLabel(
             header,
             text=subtitle,
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("muted"),
         )
         label_subtitle.pack(anchor="w", pady=(4, 0))
-
-    def info_card(self, parent, title, value, icon, column, key=None):
-        card = ctk.CTkFrame(parent, fg_color=c("card"), corner_radius=16)
-        card.grid(row=0, column=column, padx=8, sticky="nsew")
-
-        parent.grid_columnconfigure(column, weight=1)
-
-        icon_label = ctk.CTkLabel(card, text=icon, font=("Arial", 28))
-        icon_label.pack(anchor="w", padx=18, pady=(16, 6))
-
-        title_label = ctk.CTkLabel(
-            card,
-            text=title,
-            font=("Arial", 14),
-            text_color=c("muted"),
-        )
-        title_label.pack(anchor="w", padx=18)
-
-        value_label = ctk.CTkLabel(
-            card,
-            text=value,
-            font=("Arial", 18, "bold"),
-            text_color=c("text"),
-        )
-        value_label.pack(anchor="w", padx=18, pady=(2, 18))
-
-        if key:
-            self.dashboard_value_labels[key] = value_label
-
-    # =========================================================
-    # Dashboard
-    # =========================================================
-
-    def page_dashboard(self, page_id=None):
-        self.page_header("Dashboard", "Visão geral do servidor Palworld.")
-
-        welcome_card = ctk.CTkFrame(self.content, fg_color=c("card"), corner_radius=16)
-        welcome_card.pack(fill="x", padx=28, pady=12)
-
-        title = ctk.CTkLabel(
-            welcome_card,
-            text="Bem-vindo ao PalForge",
-            font=("Arial", 24, "bold"),
-            text_color=c("text"),
-        )
-        title.pack(anchor="w", padx=24, pady=(24, 6))
-
-        desc = ctk.CTkLabel(
-            welcome_card,
-            text="Localize a pasta do seu servidor para começar a editar configurações, gerenciar mods e criar backups.",
-            font=("Arial", 14),
-            text_color=c("muted"),
-            wraplength=780,
-            justify="left",
-        )
-        desc.pack(anchor="w", padx=24, pady=(0, 18))
-
-        button_frame = ctk.CTkFrame(welcome_card, fg_color="transparent")
-        button_frame.pack(anchor="w", padx=24, pady=(0, 24))
-
-        btn_localizar = ctk.CTkButton(
-            button_frame,
-            text="📁 Localizar Servidor",
-            width=220,
-            height=42,
-            font=("Arial", 14, "bold"),
-            command=self.localizar_servidor,
-        )
-        btn_localizar.pack(side="left")
-
-        btn_recarregar = ctk.CTkButton(
-            button_frame,
-            text="🔄 Recarregar",
-            width=140,
-            height=42,
-            font=("Arial", 14, "bold"),
-            fg_color=c("button_dark"),
-            hover_color=c("button_dark_hover"),
-            command=self.recarregar_servidor,
-        )
-        btn_recarregar.pack(side="left", padx=12)
-
-        cards_frame = ctk.CTkFrame(self.content, fg_color="transparent")
-        cards_frame.pack(fill="x", padx=28, pady=10)
-
-        server_value = self.server_path.name if self.server_path else "Não carregado"
-        mods_value = f"{self.contar_mods()} instalados" if self.mods_path else "0 instalados"
-        ini_value = "Encontrado" if self.ini_path else "Não encontrado"
-        status_value = "Pronto" if self.server_path else "Aguardando"
-
-        self.info_card(cards_frame, "Servidor", server_value, "🖥", 0, "server")
-        self.info_card(cards_frame, "Mods", mods_value, "📦", 1, "mods")
-        self.info_card(cards_frame, "INI", ini_value, "📄", 2, "ini")
-        self.info_card(cards_frame, "Status", status_value, "🟢" if self.server_path else "🟡", 3, "status")
-
-        details = ctk.CTkFrame(self.content, fg_color=c("card"), corner_radius=16)
-        details.pack(fill="both", expand=True, padx=28, pady=16)
-
-        title_details = ctk.CTkLabel(
-            details,
-            text="Detalhes do servidor",
-            font=("Arial", 20, "bold"),
-            text_color=c("text"),
-        )
-        title_details.pack(anchor="w", padx=24, pady=(20, 8))
-
-        caminho_servidor = str(self.server_path) if self.server_path else "Nenhum servidor selecionado"
-        caminho_ini = str(self.ini_path) if self.ini_path else "PalWorldSettings.ini ainda não localizado"
-        caminho_mods = str(self.mods_path) if self.mods_path else "Pasta de mods ainda não localizada"
-
-        self.details_label = ctk.CTkLabel(
-            details,
-            text=(
-                f"Pasta do servidor:\n{caminho_servidor}\n\n"
-                f"Arquivo INI:\n{caminho_ini}\n\n"
-                f"Pasta de mods:\n{caminho_mods}"
-            ),
-            font=("Arial", 14),
-            text_color=c("text"),
-            justify="left",
-            wraplength=900,
-        )
-        self.details_label.pack(anchor="nw", padx=24, pady=(0, 24))
-
-    # =========================================================
-    # Páginas temporárias
-    # =========================================================
-
-    def page_server(self, page_id=None):
-        ServerConfigPage(self.content, self)
-
-    def page_mods(self, page_id=None):
-        ModsPage(self.content, self)
-
-        card = ctk.CTkFrame(self.content, fg_color=c("card"), corner_radius=16)
-        card.pack(fill="both", expand=True, padx=28, pady=12)
-
-        mods_text = "Nenhum servidor carregado."
-        if self.mods_path:
-            mods = self.listar_mods_local()
-            if mods:
-                mods_text = "Mods encontrados:\n\n" + "\n".join(f"• {mod.name}" for mod in mods)
-            else:
-                mods_text = f"Pasta localizada, mas nenhum .pak encontrado:\n{self.mods_path}"
-
-        text = ctk.CTkLabel(
-            card,
-            text=mods_text,
-            font=("Arial", 16),
-            text_color=c("text"),
-            justify="left",
-            wraplength=900,
-        )
-        text.pack(anchor="nw", padx=24, pady=24)
-
-    def page_settings(self, page_id=None):
-        self.page_header("Configurações", "Preferências do PalForge.")
-
-        card = ctk.CTkFrame(self.content, fg_color=c("card"), corner_radius=16)
-        card.pack(fill="both", expand=True, padx=28, pady=12)
-
-        server_path_text = str(self.server_path) if self.server_path else "Nenhum servidor salvo"
-
-        text = ctk.CTkLabel(
-            card,
-            text=(
-                f"Versão: {VERSION}\n"
-                f"Autor: {AUTHOR}\n\n"
-                f"Servidor salvo:\n{server_path_text}\n\n"
-                "Mais preferências entram aqui nas próximas etapas."
-            ),
-            font=("Arial", 16),
-            text_color=c("text"),
-            justify="left",
-            wraplength=900,
-        )
-        text.pack(anchor="nw", padx=24, pady=24)
 
     def page_placeholder(self, page_id=None):
         titles = {
@@ -541,7 +351,7 @@ class PalworldServerManager(ctk.CTk):
         label = ctk.CTkLabel(
             card,
             text="🚧 Em desenvolvimento",
-            font=("Arial", 26, "bold"),
+            font=(FONT, 26, "bold"),
             text_color=c("text"),
         )
         label.pack(expand=True)
@@ -598,7 +408,7 @@ class PalworldServerManager(ctk.CTk):
 
         if self.ini_path:
             self.server_status.configure(
-                text=f"Servidor carregado: {server_path.name}",
+                text=server_path.name,
                 text_color=c("green"),
             )
             self.status_text.configure(
@@ -612,7 +422,7 @@ class PalworldServerManager(ctk.CTk):
                 )
         else:
             self.server_status.configure(
-                text=f"Servidor selecionado: {server_path.name}",
+                text=f"{server_path.name} (sem INI)",
                 text_color=c("yellow"),
             )
             self.status_text.configure(
@@ -711,7 +521,7 @@ class PalworldServerManager(ctk.CTk):
         salvar_server_path(server_path)
 
         self.server_status.configure(
-            text=f"Servidor carregado: {server_path.name}",
+            text=server_path.name,
             text_color=c("green"),
         )
         self.status_text.configure(
@@ -834,7 +644,7 @@ class PalworldServerManager(ctk.CTk):
         salvar_server_path(self.server_path)
 
         self.server_status.configure(
-            text=f"Servidor carregado: {self.server_path.name}",
+            text=self.server_path.name,
             text_color=c("green"),
         )
 

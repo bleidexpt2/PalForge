@@ -16,6 +16,8 @@ import subprocess
 
 import customtkinter as ctk
 
+from core.theme import FONT, c
+
 from core.version import APP_NAME, APP_SUBTITLE, VERSION, AUTHOR
 from core.settings_manager import obter_server_path, salvar_server_path
 from core.preferences_manager import carregar_preferencias, salvar_preferencias, resetar_preferencias
@@ -23,7 +25,7 @@ from core.preferences_manager import carregar_preferencias, salvar_preferencias,
 
 class SettingsPage(ctk.CTkFrame):
     def __init__(self, parent, app):
-        super().__init__(parent, fg_color="#0f1117", corner_radius=0)
+        super().__init__(parent, fg_color=c("bg"), corner_radius=0)
 
         self.app = app
         self.preferences = carregar_preferencias()
@@ -63,28 +65,28 @@ class SettingsPage(ctk.CTkFrame):
         title = ctk.CTkLabel(
             header,
             text="Configurações",
-            font=("Arial", 30, "bold"),
-            text_color="white",
+            font=(FONT, 30, "bold"),
+            text_color=c("text"),
         )
         title.pack(anchor="w")
 
         subtitle = ctk.CTkLabel(
             header,
             text="Preferências do PalForge.",
-            font=("Arial", 14),
-            text_color="#9aa4b2",
+            font=(FONT, 14),
+            text_color=c("muted"),
         )
         subtitle.pack(anchor="w", pady=(4, 0))
 
     def make_section(self, title, subtitle=None):
-        section = ctk.CTkFrame(self.scroll, fg_color="#151923", corner_radius=16)
+        section = ctk.CTkFrame(self.scroll, fg_color=c("card"), corner_radius=16)
         section.pack(fill="x", pady=10)
 
         label = ctk.CTkLabel(
             section,
             text=title,
-            font=("Arial", 20, "bold"),
-            text_color="white",
+            font=(FONT, 20, "bold"),
+            text_color=c("text"),
         )
         label.pack(anchor="w", padx=22, pady=(18, 4))
 
@@ -92,8 +94,8 @@ class SettingsPage(ctk.CTkFrame):
             sub = ctk.CTkLabel(
                 section,
                 text=subtitle,
-                font=("Arial", 12),
-                text_color="#9aa4b2",
+                font=(FONT, 12),
+                text_color=c("muted"),
             )
             sub.pack(anchor="w", padx=22, pady=(0, 14))
 
@@ -105,7 +107,7 @@ class SettingsPage(ctk.CTkFrame):
         row = ctk.CTkFrame(section, fg_color="transparent")
         row.pack(fill="x", padx=22, pady=(4, 18))
 
-        theme_label = ctk.CTkLabel(row, text="Tema", text_color="#d1d5db", width=120, anchor="w")
+        theme_label = ctk.CTkLabel(row, text="Tema", text_color=c("text"), width=120, anchor="w")
         theme_label.pack(side="left")
 
         theme_combo = ctk.CTkComboBox(
@@ -116,7 +118,7 @@ class SettingsPage(ctk.CTkFrame):
         )
         theme_combo.pack(side="left", padx=(0, 24))
 
-        language_label = ctk.CTkLabel(row, text="Idioma", text_color="#d1d5db", width=120, anchor="w")
+        language_label = ctk.CTkLabel(row, text="Idioma", text_color=c("text"), width=120, anchor="w")
         language_label.pack(side="left")
 
         language_combo = ctk.CTkComboBox(
@@ -135,8 +137,8 @@ class SettingsPage(ctk.CTkFrame):
         self.server_path_label = ctk.CTkLabel(
             section,
             text=f"Servidor salvo:\n{saved_path}",
-            font=("Arial", 13),
-            text_color="#d1d5db",
+            font=(FONT, 13),
+            text_color=c("text"),
             justify="left",
             wraplength=850,
         )
@@ -150,8 +152,8 @@ class SettingsPage(ctk.CTkFrame):
             text="📁 Alterar pelo Dashboard",
             width=180,
             height=36,
-            fg_color="#374151",
-            hover_color="#4b5563",
+            fg_color=c("button_dark"),
+            hover_color=c("button_dark_hover"),
             command=lambda: self.app.show_page("dashboard"),
         ).pack(side="left", padx=(0, 8))
 
@@ -168,8 +170,8 @@ class SettingsPage(ctk.CTkFrame):
             text="🧹 Limpar Caminho",
             width=150,
             height=36,
-            fg_color="#7f1d1d",
-            hover_color="#991b1b",
+            fg_color=c("red_dark"),
+            hover_color=c("red_hover"),
             command=self.limpar_caminho_servidor,
         ).pack(side="left", padx=8)
 
@@ -180,15 +182,15 @@ class SettingsPage(ctk.CTkFrame):
             section,
             text="Criar backup automaticamente antes de salvar configurações",
             variable=self.auto_backup_var,
-            progress_color="#1f6aa5",
-            text_color="#d1d5db",
+            progress_color=c("button"),
+            text_color=c("text"),
         )
         auto.pack(anchor="w", padx=22, pady=(8, 12))
 
         row = ctk.CTkFrame(section, fg_color="transparent")
         row.pack(anchor="w", padx=22, pady=(0, 18))
 
-        label = ctk.CTkLabel(row, text="Quantidade máxima de backups", text_color="#d1d5db")
+        label = ctk.CTkLabel(row, text="Quantidade máxima de backups", text_color=c("text"))
         label.pack(side="left", padx=(0, 12))
 
         entry = ctk.CTkEntry(row, textvariable=self.backup_limit_var, width=80)
@@ -201,24 +203,24 @@ class SettingsPage(ctk.CTkFrame):
             section,
             text="Abrir último servidor automaticamente",
             variable=self.open_last_var,
-            progress_color="#1f6aa5",
-            text_color="#d1d5db",
+            progress_color=c("button"),
+            text_color=c("text"),
         ).pack(anchor="w", padx=22, pady=(8, 10))
 
         ctk.CTkSwitch(
             section,
             text="Atualizar Dashboard automaticamente",
             variable=self.dashboard_refresh_var,
-            progress_color="#1f6aa5",
-            text_color="#d1d5db",
+            progress_color=c("button"),
+            text_color=c("text"),
         ).pack(anchor="w", padx=22, pady=10)
 
         ctk.CTkSwitch(
             section,
             text="Verificar atualizações ao iniciar",
             variable=self.check_updates_var,
-            progress_color="#1f6aa5",
-            text_color="#d1d5db",
+            progress_color=c("button"),
+            text_color=c("text"),
         ).pack(anchor="w", padx=22, pady=(10, 18))
 
     def section_about(self):
@@ -233,14 +235,14 @@ class SettingsPage(ctk.CTkFrame):
                 f"Autor: {AUTHOR}\n\n"
                 "Objetivo: configurar servidores de Palworld de forma simples, organizada e gratuita."
             ),
-            font=("Arial", 14),
-            text_color="#d1d5db",
+            font=(FONT, 14),
+            text_color=c("text"),
             justify="left",
         )
         about.pack(anchor="w", padx=22, pady=(8, 18))
 
     def footer(self):
-        footer = ctk.CTkFrame(self, fg_color="#151923", corner_radius=14)
+        footer = ctk.CTkFrame(self, fg_color=c("card"), corner_radius=14)
         footer.pack(fill="x", padx=28, pady=(0, 18))
 
         ctk.CTkButton(
@@ -248,8 +250,8 @@ class SettingsPage(ctk.CTkFrame):
             text="↩ Restaurar Padrões",
             width=160,
             height=38,
-            fg_color="#374151",
-            hover_color="#4b5563",
+            fg_color=c("button_dark"),
+            hover_color=c("button_dark_hover"),
             command=self.restaurar_padroes,
         ).pack(side="left", padx=18, pady=14)
 
@@ -258,7 +260,7 @@ class SettingsPage(ctk.CTkFrame):
             text="💾 Salvar Preferências",
             width=190,
             height=38,
-            font=("Arial", 13, "bold"),
+            font=(FONT, 13, "bold"),
             command=self.salvar,
         ).pack(side="right", padx=18, pady=14)
 
@@ -344,10 +346,9 @@ class SettingsPage(ctk.CTkFrame):
         self.server_path_label.configure(text="Servidor salvo:\nNenhum servidor salvo")
 
         if hasattr(self.app, "server_status"):
-            self.app.server_status.configure(text="Nenhum servidor carregado", text_color="#9aa4b2")
+            self.app.server_status.configure(text="Nenhum servidor carregado", text_color=c("muted"))
 
         self.set_status("Caminho do servidor limpo")
 
     def set_status(self, message):
-        if hasattr(self.app, "status_text"):
-            self.app.status_text.configure(text=f"PalForge 1.0  •  {message}")
+        self.app.set_status(message)

@@ -24,7 +24,7 @@ from core.log_manager import (
     ler_final_arquivo,
     ler_novas_linhas,
 )
-from core.theme import c
+from core.theme import FONT, c
 
 
 class LogsPage(ctk.CTkFrame):
@@ -63,7 +63,7 @@ class LogsPage(ctk.CTkFrame):
         title = ctk.CTkLabel(
             header,
             text="📜 Logs",
-            font=("Arial", 30, "bold"),
+            font=(FONT, 30, "bold"),
             text_color=c("text"),
         )
         title.pack(anchor="w")
@@ -71,7 +71,7 @@ class LogsPage(ctk.CTkFrame):
         self.subtitle = ctk.CTkLabel(
             header,
             text="Logs reais do servidor e histórico do PalForge.",
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("muted"),
         )
         self.subtitle.pack(anchor="w", pady=(4, 0))
@@ -132,7 +132,7 @@ class LogsPage(ctk.CTkFrame):
             width=110,
             height=38,
             fg_color=c("red_dark"),
-            hover_color="#991b1b",
+            hover_color=c("red_hover"),
             command=self.clear_current,
         )
         self.btn_clear.pack(side="right", padx=16, pady=12)
@@ -394,7 +394,4 @@ class LogsPage(ctk.CTkFrame):
         self.set_status("Logs do PalForge limpos")
 
     def set_status(self, message):
-        if hasattr(self.app, "status_text"):
-            self.app.status_text.configure(
-                text=f"PalForge 1.1.1  •  {message}"
-            )
+        self.app.set_status(message)

@@ -23,7 +23,7 @@ import customtkinter as ctk
 
 from core.paths import BACKUP_DIR
 from core.parser_ini import PalworldConfigParser
-from core.theme import c
+from core.theme import FONT, c
 
 
 class ServerConfigPage(ctk.CTkFrame):
@@ -94,7 +94,7 @@ class ServerConfigPage(ctk.CTkFrame):
         title = ctk.CTkLabel(
             header,
             text="🖥 Servidor",
-            font=("Arial", 30, "bold"),
+            font=(FONT, 30, "bold"),
             text_color=c("text"),
         )
         title.pack(anchor="w")
@@ -102,7 +102,7 @@ class ServerConfigPage(ctk.CTkFrame):
         subtitle = ctk.CTkLabel(
             header,
             text="Configurações organizadas por categoria para uma interface mais leve.",
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("muted"),
         )
         subtitle.pack(anchor="w", pady=(4, 0))
@@ -121,7 +121,7 @@ class ServerConfigPage(ctk.CTkFrame):
             unselected_color=c("button_dark"),
             unselected_hover_color=c("button_dark_hover"),
             text_color=c("text"),
-            font=("Arial", 13, "bold"),
+            font=(FONT, 13, "bold"),
         )
         self.tab_selector.pack(fill="x", padx=14, pady=14)
         self.tab_selector.set("Geral")
@@ -141,7 +141,7 @@ class ServerConfigPage(ctk.CTkFrame):
         info = ctk.CTkLabel(
             footer,
             text=f"Arquivo: {self.app.ini_path}",
-            font=("Arial", 12),
+            font=(FONT, 12),
             text_color=c("muted"),
             wraplength=650,
             justify="left",
@@ -164,7 +164,7 @@ class ServerConfigPage(ctk.CTkFrame):
             text="💾 Aplicar Alterações",
             width=190,
             height=38,
-            font=("Arial", 13, "bold"),
+            font=(FONT, 13, "bold"),
             fg_color=c("button"),
             hover_color=c("button_hover"),
             command=self.save_changes,
@@ -299,7 +299,7 @@ class ServerConfigPage(ctk.CTkFrame):
         ctk.CTkLabel(
             card,
             text="⚙ Configuração inicial do servidor",
-            font=("Arial", 24, "bold"),
+            font=(FONT, 24, "bold"),
             text_color=c("text"),
         ).pack(anchor="w", padx=28, pady=(28, 8))
 
@@ -309,7 +309,7 @@ class ServerConfigPage(ctk.CTkFrame):
                 "O PalForge ainda não encontrou uma configuração pronta. "
                 "Você não precisa procurar nenhum arquivo manualmente."
             ),
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("muted"),
             wraplength=900,
             justify="left",
@@ -334,7 +334,7 @@ class ServerConfigPage(ctk.CTkFrame):
                 corner_radius=17,
                 fg_color=c("sidebar_active"),
                 text_color=c("cyan"),
-                font=("Arial", 15, "bold"),
+                font=(FONT, 15, "bold"),
             )
             badge.pack(side="left", padx=(0, 12))
 
@@ -344,14 +344,14 @@ class ServerConfigPage(ctk.CTkFrame):
             ctk.CTkLabel(
                 text_box,
                 text=title,
-                font=("Arial", 15, "bold"),
+                font=(FONT, 15, "bold"),
                 text_color=c("text"),
             ).pack(anchor="w")
 
             ctk.CTkLabel(
                 text_box,
                 text=description,
-                font=("Arial", 12),
+                font=(FONT, 12),
                 text_color=c("muted"),
             ).pack(anchor="w", pady=(2, 0))
 
@@ -363,7 +363,7 @@ class ServerConfigPage(ctk.CTkFrame):
             text="⚙ Criar Configuração Inicial",
             width=250,
             height=44,
-            font=("Arial", 14, "bold"),
+            font=(FONT, 14, "bold"),
             fg_color=c("button"),
             hover_color=c("button_hover"),
             command=self.app.criar_configuracao_inicial,
@@ -396,7 +396,7 @@ class ServerConfigPage(ctk.CTkFrame):
             ctk.CTkLabel(
                 card,
                 text="Primeiro localize ou instale o servidor para liberar a criação automática.",
-                font=("Arial", 12),
+                font=(FONT, 12),
                 text_color=c("yellow"),
             ).pack(anchor="w", padx=28, pady=(0, 24))
 
@@ -409,14 +409,14 @@ class ServerConfigPage(ctk.CTkFrame):
         ctk.CTkLabel(
             card,
             text="Erro ao carregar o INI",
-            font=("Arial", 22, "bold"),
+            font=(FONT, 22, "bold"),
             text_color=c("red"),
         ).pack(anchor="w", padx=24, pady=(28, 8))
 
         ctk.CTkLabel(
             card,
             text=message,
-            font=("Arial", 14),
+            font=(FONT, 14),
             text_color=c("text"),
             wraplength=850,
             justify="left",
@@ -433,7 +433,7 @@ class ServerConfigPage(ctk.CTkFrame):
         ctk.CTkLabel(
             section,
             text=title,
-            font=("Arial", 20, "bold"),
+            font=(FONT, 20, "bold"),
             text_color=c("text"),
         ).grid(row=0, column=0, columnspan=4, sticky="w", padx=22, pady=(18, 2))
 
@@ -441,7 +441,7 @@ class ServerConfigPage(ctk.CTkFrame):
             ctk.CTkLabel(
                 section,
                 text=subtitle,
-                font=("Arial", 12),
+                font=(FONT, 12),
                 text_color=c("muted"),
             ).grid(row=1, column=0, columnspan=4, sticky="w", padx=22, pady=(0, 12))
             start_row = 2
@@ -459,7 +459,7 @@ class ServerConfigPage(ctk.CTkFrame):
         ctk.CTkLabel(
             parent,
             text=label,
-            font=("Arial", 13),
+            font=(FONT, 13),
             text_color=c("text"),
         ).grid(row=row, column=column, sticky="w", padx=(22, 10), pady=8)
 
@@ -483,7 +483,7 @@ class ServerConfigPage(ctk.CTkFrame):
             parent,
             text=label,
             variable=var,
-            font=("Arial", 13),
+            font=(FONT, 13),
             text_color=c("text"),
             progress_color=c("button"),
         ).grid(
@@ -554,7 +554,4 @@ class ServerConfigPage(ctk.CTkFrame):
         return backup_path
 
     def set_status(self, message):
-        if hasattr(self.app, "status_text"):
-            self.app.status_text.configure(
-                text=f"PalForge 1.1.2  •  {message}"
-            )
+        self.app.set_status(message)

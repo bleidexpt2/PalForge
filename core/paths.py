@@ -32,6 +32,9 @@ BACKUP_DIR = APP_DATA_DIR / "backups"
 LOG_DIR = APP_DATA_DIR / "logs"
 TOOLS_DIR = APP_DATA_DIR / "tools"
 
+# Imagens que acompanham o programa (somente leitura).
+ASSETS_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "assets"
+
 
 def migrar_dados_antigos(origem, destino):
     """

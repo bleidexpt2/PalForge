@@ -11,6 +11,8 @@ Autor: Bleidex Games & OpenAI
 
 import customtkinter as ctk
 
+from core.theme import FONT, c
+
 
 class ConfigUIBuilder:
     def __init__(self, page, parser):
@@ -39,8 +41,8 @@ class ConfigUIBuilder:
         label_widget = ctk.CTkLabel(
             parent,
             text=label,
-            font=("Arial", 13),
-            text_color="#d1d5db",
+            font=(FONT, 13),
+            text_color=c("text"),
         )
         label_widget.grid(row=row, column=column, sticky="w", padx=(18, 10), pady=8)
 
@@ -117,7 +119,7 @@ class ConfigUIBuilder:
             parent,
             text="",
             variable=var,
-            progress_color="#1f6aa5",
+            progress_color=c("button"),
             command=lambda f=field: self.page.show_help(f),
         )
         switch.grid(row=row, column=column, sticky="w", padx=(0, 18), pady=8)
