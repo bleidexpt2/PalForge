@@ -17,11 +17,11 @@ Tela Servidor refatorada:
 
 import shutil
 from datetime import datetime
-from pathlib import Path
 from tkinter import messagebox
 
 import customtkinter as ctk
 
+from core.paths import BACKUP_DIR
 from core.parser_ini import PalworldConfigParser
 from core.theme import c
 
@@ -536,7 +536,7 @@ class ServerConfigPage(ctk.CTkFrame):
             value = entry.get().strip()
 
             if key in self.TEXT_KEYS:
-                self.parser.set(key, f'"{value}"')
+                self.parser.set_text(key, value)
             else:
                 self.parser.set(key, value)
 
@@ -544,7 +544,7 @@ class ServerConfigPage(ctk.CTkFrame):
             self.parser.set(key, "True" if var.get() else "False")
 
     def create_backup(self):
-        backup_dir = Path("backups")
+        backup_dir = BACKUP_DIR
         backup_dir.mkdir(parents=True, exist_ok=True)
 
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

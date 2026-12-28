@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 
@@ -101,10 +102,23 @@ class PalworldConfigParser:
             f"OptionSettings=({conteudo})"
         )
 
-        destino.write_text(
-            texto,
-            encoding="utf-8"
-        )
+        # Relê o que será gravado: se algum valor quebrar a estrutura do INI
+        # (aspas, vírgulas ou parênteses soltos), nada é salvo.
+        if self.parse_option_settings(texto) != self.config:
+            raise ValueError(
+                "Algum campo contém caracteres que corromperiam o arquivo INI "
+                "(aspas, vírgulas ou parênteses).\n\nNada foi salvo."
+            )
+
+        # Grava em arquivo temporário e troca no final, para que uma falha
+        # no meio da escrita não deixe o INI pela metade.
+        temporario = destino.with_name(destino.name + ".tmp")
+
+        try:
+            temporario.write_text(texto, encoding="utf-8")
+            os.replace(temporario, destino)
+        finally:
+            temporario.unlink(missing_ok=True)
 
     def get(self, chave, default=""):
 
@@ -113,6 +127,21 @@ class PalworldConfigParser:
     def set(self, chave, valor):
 
         self.config[chave] = valor
+
+    def set_text(self, chave, texto):
+        """
+        Define um valor de texto, colocando as aspas exigidas pelo INI.
+        """
+
+        texto = str(texto)
+
+        if any(c in texto for c in '"\r\n') or texto.endswith("\\"):
+            raise ValueError(
+                f"{chave}: o texto não pode conter aspas duplas (\") nem quebras "
+                "de linha, e não pode terminar com barra invertida (\\)."
+            )
+
+        self.config[chave] = f'"{texto}"'
 
     def has(self, chave):
 

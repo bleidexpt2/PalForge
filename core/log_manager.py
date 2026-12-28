@@ -18,8 +18,9 @@ Suporta:
 from pathlib import Path
 from datetime import datetime
 
+from core.paths import LOG_DIR
 
-LOG_DIR = Path("logs")
+
 LOG_FILE = LOG_DIR / "palforge.log"
 
 

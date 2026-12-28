@@ -1,8 +1,9 @@
 import json
-from pathlib import Path
+
+from core.paths import DATA_DIR
 
 
-SETTINGS_FILE = Path("data") / "app_settings.json"
+SETTINGS_FILE = DATA_DIR / "app_settings.json"
 
 
 def carregar_configuracoes():

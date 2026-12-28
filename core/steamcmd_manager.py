@@ -15,10 +15,11 @@ import urllib.request
 import zipfile
 import shutil
 
+from core.paths import TOOLS_DIR
+
 
 PALWORLD_SERVER_APP_ID = "2394010"
 
-TOOLS_DIR = Path("tools")
 STEAMCMD_DIR = TOOLS_DIR / "steamcmd"
 STEAMCMD_EXE = STEAMCMD_DIR / "steamcmd.exe"
 STEAMCMD_ZIP_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
@@ -128,61 +129,64 @@ def verificar_instalacao(pasta_servidor):
     return checks
 
 
-def desinstalar_servidor(pasta_servidor, manter_saves=True, manter_configs=True, manter_backups=True):
+def validar_pasta_desinstalacao(pasta_servidor):
+    """
+    Só aceita pastas que são comprovadamente um servidor Palworld.
+    """
+
     pasta_servidor = Path(pasta_servidor)
 
     if not pasta_servidor.exists():
         raise FileNotFoundError("Pasta do servidor não encontrada.")
 
-    itens_preservados = []
+    if not (pasta_servidor / "PalServer.exe").is_file() or not (pasta_servidor / "Pal").is_dir():
+        raise ValueError(
+            "Esta pasta não é uma instalação válida do servidor Palworld "
+            f"(PalServer.exe e pasta Pal não encontrados):\n{pasta_servidor}\n\n"
+            "Nada foi apagado."
+        )
 
-    temp_preserve = pasta_servidor.parent / "_palforge_preserve_temp"
-    if temp_preserve.exists():
-        shutil.rmtree(temp_preserve)
+    return pasta_servidor
 
-    temp_preserve.mkdir(parents=True, exist_ok=True)
 
-    saved_dir = pasta_servidor / "Pal" / "Saved"
-    config_dir = pasta_servidor / "Pal" / "Saved" / "Config"
-    backup_dir = Path("backups")
+def _remover(caminho):
+    if caminho.is_dir():
+        shutil.rmtree(caminho)
+    else:
+        caminho.unlink(missing_ok=True)
 
-    if manter_saves and saved_dir.exists():
-        destino = temp_preserve / "Saved"
-        shutil.copytree(saved_dir, destino)
-        itens_preservados.append(("Saved", destino))
 
-    if manter_configs and config_dir.exists():
-        destino = temp_preserve / "Config"
-        if destino.exists():
-            shutil.rmtree(destino)
-        shutil.copytree(config_dir, destino)
-        itens_preservados.append(("Config", destino))
+def desinstalar_servidor(pasta_servidor):
+    """
+    Remove somente os arquivos instalados pelo SteamCMD.
 
-    if manter_backups and backup_dir.exists():
-        destino = temp_preserve / "PalForgeBackups"
-        if destino.exists():
-            shutil.rmtree(destino)
-        shutil.copytree(backup_dir, destino)
-        itens_preservados.append(("PalForgeBackups", destino))
+    Pal/Saved (mundo, jogadores e configurações) nunca é movido nem apagado,
+    e arquivos desconhecidos na pasta do servidor são mantidos. Se a remoção
+    falhar no meio, basta executar de novo.
+    """
 
-    shutil.rmtree(pasta_servidor)
-    pasta_servidor.mkdir(parents=True, exist_ok=True)
+    pasta_servidor = validar_pasta_desinstalacao(pasta_servidor)
 
-    for nome, origem in itens_preservados:
-        if nome == "Saved":
-            destino = pasta_servidor / "Pal" / "Saved"
-        elif nome == "Config":
-            destino = pasta_servidor / "Pal" / "Saved" / "Config"
-        else:
-            destino = backup_dir
+    for item in (pasta_servidor / "Pal").iterdir():
+        if item.name.lower() != "saved":
+            _remover(item)
 
-        destino.parent.mkdir(parents=True, exist_ok=True)
+    # A pasta pode ser uma biblioteca Steam com outros jogos: remove apenas
+    # o que pertence ao servidor Palworld.
+    steamapps = pasta_servidor / "steamapps"
 
-        if destino.exists():
-            shutil.rmtree(destino)
+    alvos = [
+        pasta_servidor / "Engine",
+        steamapps / f"appmanifest_{PALWORLD_SERVER_APP_ID}.acf",
+        steamapps / "downloading" / PALWORLD_SERVER_APP_ID,
+        pasta_servidor / "DefaultPalWorldSettings.ini",
+    ]
+    alvos.extend(pasta_servidor.glob("Manifest_*_Win64.txt"))
 
-        shutil.copytree(origem, destino)
+    for alvo in alvos:
+        _remover(alvo)
 
-    shutil.rmtree(temp_preserve, ignore_errors=True)
+    # Por último: enquanto ele existir, a desinstalação pode ser repetida.
+    _remover(pasta_servidor / "PalServer.exe")
 
     return True

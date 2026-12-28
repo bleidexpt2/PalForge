@@ -5,6 +5,7 @@ import socket
 import subprocess
 import os
 
+from core.paths import BACKUP_DIR
 from core.parser_ini import PalworldConfigParser
 from core.settings_manager import salvar_server_path
 
@@ -90,7 +91,7 @@ class ServerManager:
         return len(self.listar_mods())
 
     def contar_backups(self):
-        pasta_backup = Path("backups")
+        pasta_backup = BACKUP_DIR
         if not pasta_backup.exists():
             return 0
         return len(list(pasta_backup.glob("*.ini")))
@@ -99,7 +100,7 @@ class ServerManager:
         if not self.ini_path or not Path(self.ini_path).exists():
             raise FileNotFoundError("Arquivo INI não encontrado para backup.")
 
-        pasta_backup = Path("backups")
+        pasta_backup = BACKUP_DIR
         pasta_backup.mkdir(parents=True, exist_ok=True)
 
         data = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")

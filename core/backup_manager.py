@@ -13,8 +13,7 @@ from pathlib import Path
 from datetime import datetime
 import shutil
 
-
-BACKUP_DIR = Path("backups")
+from core.paths import BACKUP_DIR
 
 
 def garantir_pasta_backup():

@@ -938,14 +938,19 @@ class PalworldServerManager(ctk.CTk):
     def encontrar_ini(self, server_path: Path):
         """
         Localiza o PalWorldSettings.ini real.
-        Se houver INI selecionado manualmente, ele tem prioridade.
+        Um INI selecionado manualmente tem prioridade, mas só se pertencer
+        a este servidor: ao trocar de servidor, o INI anterior é descartado.
         """
 
         server_path = Path(server_path)
 
         if getattr(self, "ini_path", None):
             manual = Path(self.ini_path)
-            if manual.exists() and manual.name == "PalWorldSettings.ini":
+            if (
+                manual.exists()
+                and manual.name == "PalWorldSettings.ini"
+                and manual.resolve().is_relative_to(server_path.resolve())
+            ):
                 return manual
 
         caminhos = [

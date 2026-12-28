@@ -16,7 +16,7 @@ import threading
 import customtkinter as ctk
 from core.theme import c
 
-from core.steamcmd_manager import instalar_ou_atualizar_servidor, verificar_instalacao, desinstalar_servidor
+from core.steamcmd_manager import instalar_ou_atualizar_servidor, verificar_instalacao, desinstalar_servidor, validar_pasta_desinstalacao
 from core.process_manager import (
     processo_rodando,
     iniciar_servidor,
@@ -499,10 +499,17 @@ class DashboardPage(ctk.CTkFrame):
         if not folder:
             return
 
+        try:
+            validar_pasta_desinstalacao(folder)
+        except Exception as erro:
+            messagebox.showerror("Não é possível desinstalar", str(erro))
+            return
+
         confirm = messagebox.askyesno(
             "Desinstalar servidor",
-            "Deseja desinstalar o servidor?\n\n"
-            "Por segurança, saves, configs e backups serão preservados por padrão."
+            f"Deseja desinstalar o servidor desta pasta?\n\n{folder}\n\n"
+            "O mundo, as configurações (Pal/Saved) e os backups serão mantidos.\n"
+            "Os mods instalados serão removidos."
         )
 
         if not confirm:
@@ -512,12 +519,7 @@ class DashboardPage(ctk.CTkFrame):
             if processo_rodando():
                 parar_servidor()
 
-            desinstalar_servidor(
-                folder,
-                manter_saves=True,
-                manter_configs=True,
-                manter_backups=True,
-            )
+            desinstalar_servidor(folder)
 
             self.log("Servidor desinstalado com preservação de saves/configs/backups.")
             self.refresh_status()

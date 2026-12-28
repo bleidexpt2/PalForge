@@ -10,10 +10,11 @@ Autor: Bleidex Games & OpenAI
 """
 
 import json
-from pathlib import Path
+
+from core.paths import DATA_DIR
 
 
-PREFERENCES_FILE = Path("data") / "preferences.json"
+PREFERENCES_FILE = DATA_DIR / "preferences.json"
 
 
 DEFAULT_PREFERENCES = {
