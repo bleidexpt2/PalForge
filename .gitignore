@@ -11,6 +11,7 @@ __pycache__/
 # Dados locais do usuário (caminhos e senhas do servidor)
 /data/app_settings.json
 /data/preferences.json
+/data/banidos.json
 /backups/
 /logs/
 
